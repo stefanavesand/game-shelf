@@ -51,3 +51,16 @@ Two runs started from the same goal-conditioned imitation checkpoint and used ei
 | Standard | 12/36, 7.78 | 24/72, 7.57 |
 
 The low-bonus policy stayed closer to the imitation parent on 230 common validation decisions with multiple choices. Mean KL from the parent was 0.066 versus 0.194 with the reference bonus. Its realized entropy was higher on those positions. Confirmation used disjoint seeds and still favored Standard on wins. This comparison varies the entropy bonus under one fixed opponent schedule. It does not isolate the effect of self-play versus training solely against Standard.
+
+### Standard-only opponent control
+
+Three pairs started from the same goal-conditioned imitation checkpoint and used the lower entropy bonus with 512 learner decisions per run. Each pair shared the training RNG and board-seed range. The ranges differed across pairs. The only change within each pair was whether all opponents were Standard or some seats used the frozen parent. The Standard-only runs completed 14, 12 and 15 training games. The mixed runs completed 13, 11 and 15, with 1,124 frozen opponent decisions in total. No training or evaluation games truncated.
+
+| Training RNG seed | Standard-only training wins and mean VP | Mixed training wins and mean VP |
+|---|---:|---:|
+| 20261202 | 7/36, 7.25 | 6/36, 7.53 |
+| 20261203 | 8/36, 7.56 | 7/36, 7.50 |
+| 20261204 | 9/36, 7.42 | 6/36, 7.47 |
+| Total | 24/108, 7.41 | 19/108, 7.50 |
+
+All six models were evaluated against Standard on the same 12 fresh boards, seeds 3001100–3001111, with the tracked seat rotated. The shared imitation parent won 8/36 and averaged 7.53 VP. The all-Standard control won 12/36 and averaged 7.92 VP. A descriptive bootstrap that resamples paired training runs and board blocks gives a 95% interval of −12.0 to +2.8 percentage points for mixed minus Standard-only win rate. The benefit of frozen opponents remains unproven under this small training budget. The exported checkpoint is the median-win Standard-only replicate. Use Standard as the next training control and prioritize labeling decisions in learner-generated late-game positions.
