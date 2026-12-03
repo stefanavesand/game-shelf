@@ -1,24 +1,26 @@
 {
   "schema_version": 1,
-  "feature_schema": "economic-candidates-v1",
-  "architecture": "candidate-policy-v1",
+  "feature_schema": "economic-goal-candidates-v2",
+  "architecture": "candidate-policy-trade-residual-v1",
   "obs_dim": 945,
-  "action_dim": 153,
+  "action_dim": 184,
   "config": {
+    "feature_schema": "economic-goal-candidates-v2",
+    "trade_head": true,
     "seed": 20261202,
     "player_count": 3,
     "random_board": true,
     "friendly_robber": true,
     "max_actions": 2500,
-    "demo_games": 100,
-    "demo_validation_games": 20,
-    "bc_epochs": 12,
-    "ppo_updates": 1,
+    "demo_games": 64,
+    "demo_validation_games": 12,
+    "bc_epochs": 40,
+    "ppo_updates": 4,
     "rollout_steps": 64,
     "ppo_epochs": 4,
     "minibatch": 32,
     "hidden": 128,
-    "lr": 0.0001,
+    "lr": 0.0003,
     "gamma": 0.995,
     "gae_lambda": 0.95,
     "clip": 0.2,
@@ -28,7 +30,7 @@
     "max_grad_norm": 0.5
   },
   "source": {
-    "feature_schema": "economic-candidates-v1",
+    "feature_schema": "economic-goal-candidates-v2",
     "files": {
       "experiments/bots/strategy-on.json": "6203b89ba9d467513d189c72c780d9940215c0556023711e863e8c411b0facd2",
       "play/catan/entropy.js": "dd8e9bdc2ab2a55b17a70e52fd540489cfccf1fb9b1aaab33735bf7d9993d443",
@@ -57,21 +59,22 @@
       "scripts/bots/shared-plan-policy.mjs": "eb9be0c749f6610fb79bd3adb1906effaa1dbf5ef00e6adb0b7fbf6d4f57e8f5",
       "scripts/bots/strategy-model.mjs": "5e63741ba46eefa08d303f3df6981fff0d08cd1b1b03f5c4ac98bd7b52bd1102",
       "scripts/bots/trade-policy.mjs": "db98ec879a2074d94e2b30c6eb6ddbf1d0aeda8adc6c528ef5d6907699c5defb",
-      "training/catan/artifacts.py": "43046d0789ac4c98f9cc1901fd09301e2f9fe3b54f017a7e20a4067313bc2a1c",
-      "training/catan/bridge.mjs": "f9b129ed8faab62d4e78802275a918fc35015f0039c67900d26a625699882169",
-      "training/catan/config.py": "bf836df0350a1a870c1e6fee8c501162a7ff73dfe91c9822e084f195f151067f",
+      "training/catan/artifacts.py": "39c5c34a710d73dfdbd2c7dec4f2e3d3e44e2dadc79a2ce74af6ca7aeeb9bfea",
+      "training/catan/bridge.mjs": "94e1f9c2645f1f6e5d07defe540a3f20dec8630d1205dd2108b9bad66508ca23",
+      "training/catan/config.py": "0ff19d79ce728dc4c85f1f801f94dcb786af59a3298b360d4572de5a0b4036a6",
       "training/catan/features.js": "5b4d94492c23a8e2b572d55dfb7a80c11c5fdee3f674e540b15138fadde01e85",
-      "training/catan/model.py": "b8e9c7e2779f7813228a62b9fee4125bd54a534c50e071ba287465a840396768",
-      "training/catan/run.py": "f0d7aa5f18a05b281f849f014551eb11d02a0c8fbebb28ce2cf0873c2692e89d",
-      "training/catan/simulator.py": "0836e1b13cdf1fdb17f0672e1f2d813319a2b6c8d3db7ccb9accba4edd2691cb",
-      "training/catan/source.py": "042a538371cc1a0ea743b961d76747ec758dae865b4c057a5bd1555b55ec9db0",
-      "training/catan/trainer.py": "0fea493988065f14a4b48335dbfab96df378c0d4e9c968253b397228f44b57b0"
+      "training/catan/goal-features.js": "838543cdb3437ad34fa111ac59fcbfee78a33bc3d89aa116192c17f9214d6d22",
+      "training/catan/model.py": "0086babb24101bf6a4f8515d107285d0e527cdc30a135eb92b0033ffad708a4a",
+      "training/catan/run.py": "04995b04c9ed71c5d694ef286e254ff55a77004e5617729dbaf58a4f7d7d8087",
+      "training/catan/simulator.py": "83669ebb02d25ed52c9c46ea436414163e37ecc85990cfb04d3aaa253921ac98",
+      "training/catan/source.py": "5eff8451e45da23055efbdb91036f84d0446623d9d77a84d90dba1d065bc7b3a",
+      "training/catan/trainer.py": "388da482dac48734f700994ae865395f9081aa80d0d6198f4086ce37bb1f987e"
     },
-    "sha256": "4c217906a2fd8402f5cade70e3d2fb7663a887c6edd6c3b7d5b38a2da06e517d",
-    "commit": "3d5caf0c698367a974656defd282fdb51d5f61ff"
+    "sha256": "38376b2524a5f820b3fec015d2e05d99872cab117d7aa0412d889373bf2bc05e",
+    "commit": "ba1c5446de86ab989049e6b6d0d6b78094720a89"
   },
-  "checkpoint_sha256": "e9e52c48c4f685a819184e1f4d772dbef2bc88c3284f4846e46566145706d9d9",
-  "run_directory": "training/catan/runs/trade-finetune",
+  "checkpoint_sha256": "b9230a4fa43e418bed8545fb69216fd7638d9db2f2f66643f431b186ea8331d6",
+  "run_directory": "training/catan/runs/goal-trade-head",
   "runtime_versions": {
     "python": "3.12.14",
     "architecture": "arm64",
@@ -101,23 +104,19 @@
   },
   "files": {
     "evaluation.json": {
-      "sha256": "64e2b842f5d0f2eb921672c6f335ea0da8d389f34483ec1eeb2a45e177292077",
-      "bytes": 24498
+      "sha256": "0971ed500a08911718fd7e029618c4d06e536844c66a5b220d9defce40aef1d4",
+      "bytes": 74295
     },
     "model.onnx": {
-      "sha256": "3782ac1e7f7cd0fe0d1f1ba4abca5bb22b06355038d7055acb9e3a844432b02f",
-      "bytes": 699726
+      "sha256": "13dfe811fe669d5d03094e0f2b998b107450f4c915cd2dacc1699706a5934eca",
+      "bytes": 877663
     },
     "parity-fixtures.json": {
-      "sha256": "9d4b8fa453ea07116ba15652699b50f129d3d4980609bea0f7419ff51043db24",
-      "bytes": 659994
+      "sha256": "016a575561d49dabddd9c65730c9db60fd9191adfce0963c43e078b585c0a5dd",
+      "bytes": 704755
     }
   },
   "imitation_inputs": {
-    "checkpoint_sha256": "562c141645a6e511e7643a0dd73d7155e23063068a975d6e9824b519572411cc",
-    "demonstrations_sha256": "7cc5a4850aeefb64aac30b866f1cb38105349ffb1ed253666757eeea679b7418",
-    "source_sha256": "2f07487a7f5bc49fccdfee7f356f3ea2fd765256b77e7bbc00a672d367609bf4",
-    "source_commit": "e9adfac8c21e91266591b599da93201bcc1b6e16",
-    "bank_trade_weight": 0.4
+    "demonstrations_sha256": "4990112756cd79b10b48b6b09fa54d4f4a0670735a9a991ce9b1ff317d3b513e"
   }
 }
