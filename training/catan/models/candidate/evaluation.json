@@ -1,548 +1,541 @@
 {
   "schema_version": 1,
-  "checkpoint_sha256": "cc7b0613ea021b1d4a06205d344f52343f1b3b5e6dac01eeb1359a8aac81c6fd",
+  "checkpoint_sha256": "b79948df3f0666ab396f8dd862e102670ca288f179256a4f74f0f39cbcda4931",
   "source_sha256": "2f07487a7f5bc49fccdfee7f356f3ea2fd765256b77e7bbc00a672d367609bf4",
   "seed_blocks": 4,
   "status": "evaluated",
   "promotion_status": "experimental_not_promoted",
   "rows": [
     {
-      "seed": 3000010,
+      "seed": 3000020,
       "seat": 0,
       "policy": "standard",
       "terminated": true,
       "truncated": false,
       "win": 0,
-      "score": 6,
-      "steps": 346,
+      "score": 7,
+      "steps": 380,
       "actions": {
-        "END_TURN": 19,
-        "BUILD_ROAD": 4,
-        "BUILD_SETTLEMENT": 3,
-        "BANK_TRADE": 2,
-        "BUILD_CITY": 1
+        "END_TURN": 22,
+        "BANK_TRADE": 3,
+        "BUILD_CITY": 2,
+        "BUILD_ROAD": 2,
+        "BUILD_SETTLEMENT": 2
       }
     },
     {
-      "seed": 3000010,
+      "seed": 3000020,
       "seat": 0,
       "policy": "imitation",
       "terminated": true,
       "truncated": false,
       "win": 0,
-      "score": 2,
-      "steps": 313,
+      "score": 5,
+      "steps": 368,
       "actions": {
-        "END_TURN": 20
+        "END_TURN": 22,
+        "BUILD_CITY": 2
       }
     },
     {
-      "seed": 3000010,
+      "seed": 3000020,
       "seat": 0,
       "policy": "ppo",
       "terminated": true,
       "truncated": false,
       "win": 0,
-      "score": 2,
-      "steps": 313,
+      "score": 5,
+      "steps": 368,
       "actions": {
-        "END_TURN": 20
+        "END_TURN": 22,
+        "BUILD_CITY": 2
       }
     },
     {
-      "seed": 3000010,
+      "seed": 3000020,
       "seat": 1,
       "policy": "standard",
       "terminated": true,
       "truncated": false,
       "win": 1,
       "score": 10,
-      "steps": 346,
+      "steps": 380,
       "actions": {
-        "END_TURN": 19,
-        "BUILD_CITY": 4,
-        "BANK_TRADE": 7,
-        "BUILD_ROAD": 4,
-        "BUILD_SETTLEMENT": 2
+        "END_TURN": 22,
+        "BUILD_ROAD": 7,
+        "BUILD_SETTLEMENT": 3,
+        "BANK_TRADE": 6,
+        "BUILD_CITY": 3
       }
     },
     {
-      "seed": 3000010,
+      "seed": 3000020,
       "seat": 1,
       "policy": "imitation",
       "terminated": true,
       "truncated": false,
       "win": 0,
-      "score": 4,
-      "steps": 382,
+      "score": 2,
+      "steps": 391,
       "actions": {
-        "END_TURN": 23,
-        "BUILD_CITY": 2
+        "END_TURN": 28
       }
     },
     {
-      "seed": 3000010,
+      "seed": 3000020,
       "seat": 1,
       "policy": "ppo",
       "terminated": true,
       "truncated": false,
       "win": 0,
-      "score": 4,
-      "steps": 382,
+      "score": 2,
+      "steps": 391,
       "actions": {
-        "END_TURN": 23,
-        "BUILD_CITY": 2
+        "END_TURN": 28
       }
     },
     {
-      "seed": 3000010,
+      "seed": 3000020,
       "seat": 2,
       "policy": "standard",
       "terminated": true,
       "truncated": false,
       "win": 0,
       "score": 6,
-      "steps": 346,
+      "steps": 380,
+      "actions": {
+        "END_TURN": 22,
+        "BUILD_CITY": 3,
+        "BUILD_ROAD": 3,
+        "BANK_TRADE": 4,
+        "BUILD_SETTLEMENT": 1
+      }
+    },
+    {
+      "seed": 3000020,
+      "seat": 2,
+      "policy": "imitation",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 4,
+      "steps": 388,
+      "actions": {
+        "END_TURN": 24,
+        "BUILD_CITY": 2
+      }
+    },
+    {
+      "seed": 3000020,
+      "seat": 2,
+      "policy": "ppo",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 4,
+      "steps": 388,
+      "actions": {
+        "END_TURN": 24,
+        "BUILD_CITY": 2
+      }
+    },
+    {
+      "seed": 3000021,
+      "seat": 0,
+      "policy": "standard",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 8,
+      "steps": 359,
+      "actions": {
+        "END_TURN": 21,
+        "BUILD_CITY": 3,
+        "BUILD_ROAD": 2,
+        "BANK_TRADE": 7,
+        "BUILD_SETTLEMENT": 2
+      }
+    },
+    {
+      "seed": 3000021,
+      "seat": 0,
+      "policy": "imitation",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 4,
+      "steps": 296,
+      "actions": {
+        "END_TURN": 18,
+        "BUILD_CITY": 2
+      }
+    },
+    {
+      "seed": 3000021,
+      "seat": 0,
+      "policy": "ppo",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 4,
+      "steps": 296,
+      "actions": {
+        "END_TURN": 18,
+        "BUILD_CITY": 2
+      }
+    },
+    {
+      "seed": 3000021,
+      "seat": 1,
+      "policy": "standard",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 6,
+      "steps": 359,
+      "actions": {
+        "BUILD_ROAD": 3,
+        "END_TURN": 21,
+        "BUILD_SETTLEMENT": 1,
+        "BANK_TRADE": 3,
+        "BUILD_CITY": 3
+      }
+    },
+    {
+      "seed": 3000021,
+      "seat": 1,
+      "policy": "imitation",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 4,
+      "steps": 280,
       "actions": {
         "END_TURN": 19,
+        "BUILD_CITY": 2
+      }
+    },
+    {
+      "seed": 3000021,
+      "seat": 1,
+      "policy": "ppo",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 4,
+      "steps": 280,
+      "actions": {
+        "END_TURN": 19,
+        "BUILD_CITY": 2
+      }
+    },
+    {
+      "seed": 3000021,
+      "seat": 2,
+      "policy": "standard",
+      "terminated": true,
+      "truncated": false,
+      "win": 1,
+      "score": 10,
+      "steps": 359,
+      "actions": {
+        "END_TURN": 21,
+        "BUILD_CITY": 4,
         "BANK_TRADE": 6,
+        "BUILD_ROAD": 4,
+        "BUILD_SETTLEMENT": 2
+      }
+    },
+    {
+      "seed": 3000021,
+      "seat": 2,
+      "policy": "imitation",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 4,
+      "steps": 391,
+      "actions": {
+        "END_TURN": 26,
+        "BUILD_CITY": 2
+      }
+    },
+    {
+      "seed": 3000021,
+      "seat": 2,
+      "policy": "ppo",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 4,
+      "steps": 349,
+      "actions": {
+        "END_TURN": 23,
+        "BUILD_CITY": 2
+      }
+    },
+    {
+      "seed": 3000022,
+      "seat": 0,
+      "policy": "standard",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 6,
+      "steps": 329,
+      "actions": {
+        "END_TURN": 19,
+        "BANK_TRADE": 4,
         "BUILD_CITY": 3,
         "BUILD_ROAD": 2,
         "BUILD_SETTLEMENT": 1
       }
     },
     {
-      "seed": 3000010,
-      "seat": 2,
+      "seed": 3000022,
+      "seat": 0,
       "policy": "imitation",
       "terminated": true,
       "truncated": false,
       "win": 0,
       "score": 4,
-      "steps": 343,
+      "steps": 374,
       "actions": {
-        "END_TURN": 20,
+        "END_TURN": 21,
         "BUILD_CITY": 2
       }
     },
     {
-      "seed": 3000010,
-      "seat": 2,
+      "seed": 3000022,
+      "seat": 0,
       "policy": "ppo",
       "terminated": true,
       "truncated": false,
       "win": 0,
       "score": 4,
-      "steps": 342,
+      "steps": 374,
       "actions": {
-        "END_TURN": 20,
-        "BUILD_CITY": 2,
-        "BUILD_ROAD": 1
+        "END_TURN": 21,
+        "BUILD_CITY": 2
       }
     },
     {
-      "seed": 3000011,
-      "seat": 0,
+      "seed": 3000022,
+      "seat": 1,
       "policy": "standard",
       "terminated": true,
       "truncated": false,
       "win": 1,
       "score": 10,
-      "steps": 223,
+      "steps": 329,
       "actions": {
+        "END_TURN": 19,
         "BUILD_ROAD": 5,
-        "END_TURN": 12,
+        "BANK_TRADE": 7,
         "BUILD_SETTLEMENT": 3,
-        "BUILD_CITY": 3,
-        "BANK_TRADE": 5
+        "BUILD_CITY": 3
       }
     },
     {
-      "seed": 3000011,
-      "seat": 0,
-      "policy": "imitation",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 3,
-      "steps": 273,
-      "actions": {
-        "END_TURN": 18,
-        "BUILD_CITY": 1
-      }
-    },
-    {
-      "seed": 3000011,
-      "seat": 0,
-      "policy": "ppo",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 3,
-      "steps": 273,
-      "actions": {
-        "END_TURN": 18,
-        "BUILD_CITY": 1
-      }
-    },
-    {
-      "seed": 3000011,
-      "seat": 1,
-      "policy": "standard",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 7,
-      "steps": 223,
-      "actions": {
-        "END_TURN": 13,
-        "BUILD_CITY": 3,
-        "BANK_TRADE": 5,
-        "BUILD_ROAD": 3,
-        "BUILD_SETTLEMENT": 2
-      }
-    },
-    {
-      "seed": 3000011,
-      "seat": 1,
-      "policy": "imitation",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 3,
-      "steps": 253,
-      "actions": {
-        "END_TURN": 16,
-        "BUILD_CITY": 1
-      }
-    },
-    {
-      "seed": 3000011,
-      "seat": 1,
-      "policy": "ppo",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 4,
-      "steps": 226,
-      "actions": {
-        "END_TURN": 13,
-        "BUILD_CITY": 2,
-        "BUILD_ROAD": 1
-      }
-    },
-    {
-      "seed": 3000011,
-      "seat": 2,
-      "policy": "standard",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 5,
-      "steps": 223,
-      "actions": {
-        "END_TURN": 13,
-        "BUILD_ROAD": 3,
-        "BANK_TRADE": 4,
-        "BUILD_SETTLEMENT": 2,
-        "BUILD_CITY": 1
-      }
-    },
-    {
-      "seed": 3000011,
-      "seat": 2,
-      "policy": "imitation",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 3,
-      "steps": 211,
-      "actions": {
-        "END_TURN": 13,
-        "BUILD_CITY": 1
-      }
-    },
-    {
-      "seed": 3000011,
-      "seat": 2,
-      "policy": "ppo",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 3,
-      "steps": 211,
-      "actions": {
-        "END_TURN": 13,
-        "BUILD_CITY": 1
-      }
-    },
-    {
-      "seed": 3000012,
-      "seat": 0,
-      "policy": "standard",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 7,
-      "steps": 355,
-      "actions": {
-        "END_TURN": 21,
-        "BUILD_CITY": 3,
-        "BANK_TRADE": 5,
-        "BUILD_ROAD": 3,
-        "BUILD_SETTLEMENT": 2
-      }
-    },
-    {
-      "seed": 3000012,
-      "seat": 0,
-      "policy": "imitation",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 4,
-      "steps": 370,
-      "actions": {
-        "END_TURN": 24,
-        "BUILD_CITY": 2
-      }
-    },
-    {
-      "seed": 3000012,
-      "seat": 0,
-      "policy": "ppo",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 4,
-      "steps": 370,
-      "actions": {
-        "END_TURN": 24,
-        "BUILD_CITY": 2
-      }
-    },
-    {
-      "seed": 3000012,
-      "seat": 1,
-      "policy": "standard",
-      "terminated": true,
-      "truncated": false,
-      "win": 1,
-      "score": 10,
-      "steps": 355,
-      "actions": {
-        "END_TURN": 21,
-        "BUILD_ROAD": 5,
-        "BANK_TRADE": 3,
-        "BUILD_SETTLEMENT": 4,
-        "BUILD_CITY": 4
-      }
-    },
-    {
-      "seed": 3000012,
+      "seed": 3000022,
       "seat": 1,
       "policy": "imitation",
       "terminated": true,
       "truncated": false,
       "win": 0,
       "score": 4,
-      "steps": 321,
+      "steps": 419,
       "actions": {
-        "END_TURN": 21,
+        "END_TURN": 27,
         "BUILD_CITY": 2
       }
     },
     {
-      "seed": 3000012,
+      "seed": 3000022,
       "seat": 1,
       "policy": "ppo",
       "terminated": true,
       "truncated": false,
       "win": 0,
       "score": 4,
-      "steps": 301,
+      "steps": 419,
       "actions": {
-        "END_TURN": 21,
+        "END_TURN": 27,
         "BUILD_CITY": 2
       }
     },
     {
-      "seed": 3000012,
-      "seat": 2,
-      "policy": "standard",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 5,
-      "steps": 355,
-      "actions": {
-        "END_TURN": 21,
-        "BUILD_ROAD": 2,
-        "BANK_TRADE": 6,
-        "BUILD_SETTLEMENT": 1,
-        "BUILD_CITY": 2
-      }
-    },
-    {
-      "seed": 3000012,
-      "seat": 2,
-      "policy": "imitation",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 2,
-      "steps": 252,
-      "actions": {
-        "END_TURN": 17
-      }
-    },
-    {
-      "seed": 3000012,
-      "seat": 2,
-      "policy": "ppo",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 2,
-      "steps": 252,
-      "actions": {
-        "END_TURN": 17
-      }
-    },
-    {
-      "seed": 3000013,
-      "seat": 0,
-      "policy": "standard",
-      "terminated": true,
-      "truncated": false,
-      "win": 1,
-      "score": 10,
-      "steps": 316,
-      "actions": {
-        "END_TURN": 20,
-        "BANK_TRADE": 11,
-        "BUILD_CITY": 3,
-        "BUILD_ROAD": 7,
-        "BUILD_SETTLEMENT": 3
-      }
-    },
-    {
-      "seed": 3000013,
-      "seat": 0,
-      "policy": "imitation",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 4,
-      "steps": 307,
-      "actions": {
-        "END_TURN": 22,
-        "BUILD_CITY": 2
-      }
-    },
-    {
-      "seed": 3000013,
-      "seat": 0,
-      "policy": "ppo",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 4,
-      "steps": 387,
-      "actions": {
-        "END_TURN": 28,
-        "BUILD_CITY": 2
-      }
-    },
-    {
-      "seed": 3000013,
-      "seat": 1,
-      "policy": "standard",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 8,
-      "steps": 316,
-      "actions": {
-        "END_TURN": 20,
-        "BUILD_CITY": 4,
-        "BANK_TRADE": 5,
-        "BUILD_ROAD": 3,
-        "BUILD_SETTLEMENT": 2
-      }
-    },
-    {
-      "seed": 3000013,
-      "seat": 1,
-      "policy": "imitation",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 4,
-      "steps": 315,
-      "actions": {
-        "END_TURN": 20,
-        "BUILD_CITY": 2
-      }
-    },
-    {
-      "seed": 3000013,
-      "seat": 1,
-      "policy": "ppo",
-      "terminated": true,
-      "truncated": false,
-      "win": 0,
-      "score": 4,
-      "steps": 269,
-      "actions": {
-        "END_TURN": 18,
-        "BUILD_CITY": 2
-      }
-    },
-    {
-      "seed": 3000013,
+      "seed": 3000022,
       "seat": 2,
       "policy": "standard",
       "terminated": true,
       "truncated": false,
       "win": 0,
       "score": 6,
-      "steps": 316,
+      "steps": 329,
       "actions": {
-        "BUILD_ROAD": 4,
-        "END_TURN": 20,
-        "BUILD_SETTLEMENT": 3,
+        "BUILD_ROAD": 3,
+        "END_TURN": 19,
+        "BUILD_SETTLEMENT": 2,
         "BANK_TRADE": 4,
-        "BUILD_CITY": 1
+        "BUILD_CITY": 2
       }
     },
     {
-      "seed": 3000013,
+      "seed": 3000022,
       "seat": 2,
       "policy": "imitation",
       "terminated": true,
       "truncated": false,
       "win": 0,
-      "score": 3,
-      "steps": 288,
+      "score": 2,
+      "steps": 280,
       "actions": {
-        "END_TURN": 19,
-        "BUILD_CITY": 1
+        "END_TURN": 19
       }
     },
     {
-      "seed": 3000013,
+      "seed": 3000022,
       "seat": 2,
       "policy": "ppo",
       "terminated": true,
       "truncated": false,
       "win": 0,
-      "score": 3,
-      "steps": 336,
+      "score": 2,
+      "steps": 280,
       "actions": {
+        "END_TURN": 19
+      }
+    },
+    {
+      "seed": 3000023,
+      "seat": 0,
+      "policy": "standard",
+      "terminated": true,
+      "truncated": false,
+      "win": 1,
+      "score": 10,
+      "steps": 282,
+      "actions": {
+        "BUILD_ROAD": 6,
+        "END_TURN": 16,
+        "BANK_TRADE": 8,
+        "BUILD_SETTLEMENT": 4,
+        "BUILD_CITY": 2
+      }
+    },
+    {
+      "seed": 3000023,
+      "seat": 0,
+      "policy": "imitation",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 2,
+      "steps": 230,
+      "actions": {
+        "END_TURN": 16
+      }
+    },
+    {
+      "seed": 3000023,
+      "seat": 0,
+      "policy": "ppo",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 2,
+      "steps": 230,
+      "actions": {
+        "END_TURN": 16
+      }
+    },
+    {
+      "seed": 3000023,
+      "seat": 1,
+      "policy": "standard",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 7,
+      "steps": 282,
+      "actions": {
+        "END_TURN": 16,
+        "BUILD_CITY": 3,
+        "BUILD_ROAD": 3,
+        "BUILD_SETTLEMENT": 2,
+        "BANK_TRADE": 2
+      }
+    },
+    {
+      "seed": 3000023,
+      "seat": 1,
+      "policy": "imitation",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 4,
+      "steps": 259,
+      "actions": {
+        "END_TURN": 16,
+        "BUILD_CITY": 2
+      }
+    },
+    {
+      "seed": 3000023,
+      "seat": 1,
+      "policy": "ppo",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 4,
+      "steps": 259,
+      "actions": {
+        "END_TURN": 16,
+        "BUILD_CITY": 2
+      }
+    },
+    {
+      "seed": 3000023,
+      "seat": 2,
+      "policy": "standard",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 4,
+      "steps": 282,
+      "actions": {
+        "END_TURN": 16,
+        "BANK_TRADE": 4,
         "BUILD_ROAD": 1,
-        "END_TURN": 22,
+        "BUILD_SETTLEMENT": 1,
         "BUILD_CITY": 1
+      }
+    },
+    {
+      "seed": 3000023,
+      "seat": 2,
+      "policy": "imitation",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 2,
+      "steps": 305,
+      "actions": {
+        "END_TURN": 19
+      }
+    },
+    {
+      "seed": 3000023,
+      "seat": 2,
+      "policy": "ppo",
+      "terminated": true,
+      "truncated": false,
+      "win": 0,
+      "score": 2,
+      "steps": 305,
+      "actions": {
+        "END_TURN": 19
       }
     }
   ]

@@ -10,9 +10,9 @@
     "random_board": true,
     "friendly_robber": true,
     "max_actions": 2500,
-    "demo_games": 4,
-    "demo_validation_games": 1,
-    "bc_epochs": 5,
+    "demo_games": 16,
+    "demo_validation_games": 4,
+    "bc_epochs": 12,
     "ppo_updates": 4,
     "rollout_steps": 64,
     "ppo_epochs": 4,
@@ -68,10 +68,10 @@
       "training/catan/trainer.py": "b52229503ef1ee5529fdb112132b0cf4b98009bb63ce8f51f72b2e788c24722e"
     },
     "sha256": "2f07487a7f5bc49fccdfee7f356f3ea2fd765256b77e7bbc00a672d367609bf4",
-    "commit": "6f971e3cc0fb689fcb9a3557cb5b173c4ed64b20"
+    "commit": "e2a495a5f653bf7b7f1e3a4a73385f603502e62b"
   },
-  "checkpoint_sha256": "cc7b0613ea021b1d4a06205d344f52343f1b3b5e6dac01eeb1359a8aac81c6fd",
-  "run_directory": "training/catan/runs/imported",
+  "checkpoint_sha256": "b79948df3f0666ab396f8dd862e102670ca288f179256a4f74f0f39cbcda4931",
+  "run_directory": "training/catan/runs/local-first",
   "runtime_versions": {
     "python": "3.12.14",
     "architecture": "arm64",
@@ -95,22 +95,28 @@
   "fallback": "Standard: experiments/bots/strategy-on.json",
   "training_summary": {
     "updates": 4,
-    "completed_games": 8,
+    "completed_games": 7,
     "truncations": 0,
-    "learned_actions": {}
+    "learned_actions": {
+      "BUILD_ROAD": 30,
+      "END_TURN": 166,
+      "BANK_TRADE": 41,
+      "BUILD_SETTLEMENT": 6,
+      "BUILD_CITY": 13
+    }
   },
   "files": {
     "evaluation.json": {
-      "sha256": "870e727f5cae493a18e9540e7682901842720b9e12bf8582dc7d37129f21f45e",
-      "bytes": 10652
+      "sha256": "189e35488f6e8fba36d9e0bb3f18c027d3b1297f629f356c16a209a743ef19ea",
+      "bytes": 10476
     },
     "model.onnx": {
-      "sha256": "3799a9dec88d2e3beeea9cc4e410a6ba42a02538c421b8b7963f2b0d3bfe8b8c",
+      "sha256": "a64a4b2f8fdf4bfed20128c52ba52c4250b5c0ca7ad4430a5b2f792f11062dc6",
       "bytes": 699726
     },
     "parity-fixtures.json": {
-      "sha256": "870b137a3bba7cc1b417580ed62516b363660b3d8495e7a105ad725129d908a1",
-      "bytes": 660011
+      "sha256": "374a63d437e2fc24dd8183957e5d59d6459526dc85ef301d7b4ca09da8109186",
+      "bytes": 660032
     }
   }
 }
