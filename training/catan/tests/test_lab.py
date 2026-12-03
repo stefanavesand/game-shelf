@@ -78,6 +78,29 @@ class BridgeTests(unittest.TestCase):
             finally:
                 sim.close()
 
+    def test_goal_features_preserve_choices_and_observation_privacy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sim = Simulator(configuration(), temp)
+            try:
+                legacy = sim.reset(42)
+                guided = sim.reset(42, featureSchema='economic-goal-candidates-v2')
+                found_goal = False
+                for _ in range(10):
+                    fixture = sim.call(op='fixture')
+                    self.assertTrue(all(sim.call(op='privacy').values()))
+                    self.assertTrue(all(len(features) == 184 for features in guided['features']))
+                    if fixture['goal']:
+                        found_goal = True
+                    guided = sim.step(guided['teacher'])
+                self.assertTrue(found_goal)
+                guided = sim.reset(42, featureSchema='economic-goal-candidates-v2')
+                self.assertEqual(guided['obs'], legacy['obs'])
+                self.assertEqual(guided['actions'], legacy['actions'])
+                self.assertEqual(guided['teacher'], legacy['teacher'])
+                self.assertEqual([row[:153] for row in guided['features']], legacy['features'])
+            finally:
+                sim.close()
+
     def test_cutoff_is_not_a_loss(self):
         with tempfile.TemporaryDirectory() as temp:
             sim = Simulator(configuration(), temp)

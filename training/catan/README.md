@@ -125,3 +125,9 @@ python -m unittest discover -s training/catan/tests -v
 ```
 
 Standard-library/Node tests cover real IPC, privacy, exact legacy feature/candidate parity, cutoff labeling, invalid action handling, configuration and source/export integrity. Optional PyTorch tests cover masked model gradients and GAE when the dependencies are installed. The authoring Cloud environment lacks PyTorch/ONNX packages, so the refactored training/export/checkpoint path must pass the smoke run on the Mac; the earlier standalone notebook's training was exercised by the owner. Do not equate static checks with executed training or stronger play.
+
+## Goal-conditioned experiments
+
+The optional `economic-goal-candidates-v2` schema keeps the v1 board encoding and appends the Standard planner's selected goal, hand shortfalls before and after each legal action, and whether a road advances the selected route. The original PWA continues to import the v1 encoder.
+
+Set `"feature_schema": "economic-goal-candidates-v2"` for a new training run. Set `"trade_head": true` to add a residual score that applies only to bank-trade candidates. All legal actions still compete in one softmax. Train the single scorer first, then pass `--demonstrations-from` with that run's `demonstrations.pt` to train the trade head from fresh weights using exactly the same examples and validation split. Compare both on matched fresh boards. V1 feature arrays lack planner goals and require fresh trajectories for these experiments.

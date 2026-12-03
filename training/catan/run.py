@@ -20,7 +20,9 @@ def main(argv=None):
         command.add_argument('--device', choices=['cpu', 'mps'], default='cpu')
         if name == 'train':
             command.add_argument('--config', type=Path, default=HERE / 'smoke.json')
-            command.add_argument('--reuse-run', type=Path, help='Warm-start from a trusted local imitation checkpoint and its demonstrations')
+            inputs = command.add_mutually_exclusive_group()
+            inputs.add_argument('--reuse-run', type=Path, help='Warm-start from a trusted local imitation checkpoint and its demonstrations')
+            inputs.add_argument('--demonstrations-from', type=Path, help='Use a matching trusted demonstration file with fresh weights')
             command.add_argument('--bank-trade-weight', type=float, default=0, help='Additional within-bank-trade ranking loss when reusing demonstrations')
             command.add_argument('--imitation-only', action='store_true')
         if name in ('train', 'resume'):
@@ -81,7 +83,7 @@ def main(argv=None):
     run = TrainingRun(run_dir, cfg, args.device)
     try:
         if args.command == 'train':
-            run.imitate(args.reuse_run, args.bank_trade_weight)
+            run.imitate(args.reuse_run, args.bank_trade_weight, args.demonstrations_from)
             if not args.imitation_only:
                 run.train(args.updates)
         elif args.command == 'import-legacy':

@@ -31,6 +31,23 @@ class TorchTests(unittest.TestCase):
         restored.load_state_dict(torch.load(checkpoint, weights_only=True))
         torch.testing.assert_close(restored(*inputs)[0], model(*inputs)[0])
 
+    def test_trade_head_changes_only_trade_candidates(self):
+        import torch
+        from training.catan.model import CandidatePolicy
+        torch.manual_seed(42)
+        single = CandidatePolicy(8, 6, 16)
+        torch.manual_seed(42)
+        split = CandidatePolicy(8, 6, 16, trade_head=True)
+        actions = torch.zeros(1, 3, 6)
+        actions[0, 1:, 3] = 1
+        inputs = (torch.randn(1, 8), actions, torch.tensor([[True, True, False]]))
+        expected, _ = single(*inputs)
+        torch.testing.assert_close(split(*inputs)[0], expected)
+        with torch.no_grad():
+            split.trade_actor[-1].bias.fill_(2)
+        actual, _ = split(*inputs)
+        torch.testing.assert_close(actual - expected, torch.tensor([[0., 2., 0.]]))
+
     def test_terminal_vs_truncation_bootstrap_and_reset(self):
         from training.catan.trainer import advantages_for
         # First episode truncated: retain its bootstrap, but do not leak the next episode's reward.

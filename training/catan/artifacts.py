@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from .source import ROOT, HERE, FEATURE_SCHEMA, digest, source_identity, write_json
+from .source import ROOT, HERE, FEATURE_SCHEMAS, digest, source_identity, write_json
 
 REQUIRED = {'model.onnx', 'evaluation.json', 'parity-fixtures.json'}
 MAX_BYTES = 20 * 1024 * 1024
@@ -15,7 +15,7 @@ def verify_bundle(directory, committed=False, runtime=False):
     directory = Path(directory).resolve()
     manifest_path = directory / 'manifest.json'
     manifest = json.loads(manifest_path.read_text())
-    if manifest.get('schema_version') != 1 or manifest.get('feature_schema') != FEATURE_SCHEMA:
+    if manifest.get('schema_version') != 1 or manifest.get('feature_schema') not in FEATURE_SCHEMAS:
         raise ValueError('Unsupported model/feature manifest')
     if manifest.get('promotion_status') != 'experimental_not_promoted':
         raise ValueError('Training export must not declare itself production-promoted')
@@ -34,7 +34,7 @@ def verify_bundle(directory, committed=False, runtime=False):
         total += size
     if total > MAX_BYTES:
         raise ValueError('Candidate exceeds 20 MiB; review before adding a larger model to Git')
-    if any(manifest['source'][k] != source_identity()[k] for k in ('sha256', 'files')):
+    if any(manifest['source'][k] != source_identity(manifest['feature_schema'])[k] for k in ('sha256', 'files')):
         raise ValueError('Training/encoder/rule source changed since model export')
     if manifest['parity'].get('status') != 'passed' or manifest['parity'].get('positions', 0) < 2:
         raise ValueError('No completed desktop ONNX parity verification')
@@ -144,8 +144,8 @@ def export_bundle(run, directory=None):
             run.run_dir.relative_to(HERE / 'runs')
         except ValueError:
             relative_run = None
-        manifest = dict(schema_version=1, feature_schema=FEATURE_SCHEMA,
-            architecture='candidate-policy-v1', obs_dim=run.obs_dim, action_dim=run.action_dim,
+        manifest = dict(schema_version=1, feature_schema=run.cfg['feature_schema'],
+            architecture='candidate-policy-trade-residual-v1' if run.cfg['trade_head'] else 'candidate-policy-v1', obs_dim=run.obs_dim, action_dim=run.action_dim,
             config=run.cfg, source=run.source, checkpoint_sha256=checkpoint_sha,
             run_directory=relative_run, runtime_versions=runtime_versions(),
             promotion_status='experimental_not_promoted',

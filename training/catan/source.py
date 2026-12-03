@@ -8,6 +8,8 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 FEATURE_SCHEMA = 'economic-candidates-v1'
+GOAL_FEATURE_SCHEMA = 'economic-goal-candidates-v2'
+FEATURE_SCHEMAS = (FEATURE_SCHEMA, GOAL_FEATURE_SCHEMA)
 
 
 def digest(path):
@@ -18,7 +20,7 @@ def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True)
 
 
-def source_identity():
+def source_identity(feature_schema=FEATURE_SCHEMA):
     pending = [HERE / 'bridge.mjs']
     found = set()
     while pending:
@@ -37,7 +39,7 @@ def source_identity():
         commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, stderr=subprocess.DEVNULL, text=True).strip()
     except (OSError, subprocess.CalledProcessError):
         commit = None
-    return dict(feature_schema=FEATURE_SCHEMA, files=files,
+    return dict(feature_schema=feature_schema, files=files,
                 sha256=hashlib.sha256(canonical(files).encode()).hexdigest(), commit=commit)
 
 

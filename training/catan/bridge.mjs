@@ -2,7 +2,8 @@
 import readline from 'node:readline';
 import {readFileSync} from 'node:fs';
 import {newCatan,applyCatan,catanView,eligibleActors,RESOURCES} from '../../play/catan/rules/index.js';
-import {encode,ECONOMIC_TYPES} from './features.js';
+import {encode,FEATURE_SCHEMA,ECONOMIC_TYPES} from './features.js';
+import {encodeGoal,GOAL_FEATURE_SCHEMA} from './goal-features.js';
 import {score} from '../../play/catan/rules/scoring.js';
 import {bankRate} from '../../play/catan/rules/board.js';
 import {generateScenario} from '../../play/catan/rules/scenarios.js';
@@ -15,6 +16,7 @@ function act(actor,action){
  session=applyCatan(session,actor,action,entropy);steps++;
  for(const r of RESOURCES){const values=[session.state.game.bank[r],...session.state.players.players.map(p=>p.resources[r])];if(values.some(n=>!Number.isInteger(n)||n<0)||values.reduce((a,b)=>a+b,0)!==19)throw Error('Resource conservation failure');}
 }
+function encodePosition(view,actions,goal){return options.featureSchema===GOAL_FEATURE_SCHEMA?encodeGoal(view,actions,goal):encode(view,actions);}
 function advance(){
  pending=null;
  while(session.state.game.phase!=='ended'&&steps<options.maxActions){
@@ -30,7 +32,8 @@ function advance(){
    // Standard can propose an atomic multi-card trade absent from the unit-choice list.
    // Validate it without advancing authoritative entropy before adding the candidate.
    if(teacher<0){const probe=createEntropy(entropy.snapshot(),session.id,0);applyCatan(session,actor,d.action,probe);teacher=actions.length;actions.push(d.action);}
-   pending={actions,teacher,...encode(view,actions)};
+   const goal=d.diagnostics?.plan??null;
+   pending={actions,teacher,...(options.featureSchema===GOAL_FEATURE_SCHEMA?{goal}:{}),...encodePosition(view,actions,goal)};
    return report();
   }
   act(actor,d.action);
@@ -46,8 +49,8 @@ function report(){
   ...(terminated||truncated?{finalScores:session.state.game.finalScores}:{} )};
 }
 function reset(input){
- options={maxActions:2500,playerCount:3,seat:0,randomBoard:true,friendlyRobber:true,...input};
- if(![3,4].includes(options.playerCount)||!Number.isInteger(options.seat)||options.seat<0||options.seat>=options.playerCount||!Number.isInteger(options.seed)||options.seed<1||options.seed>0xffffffff||!Number.isInteger(options.maxActions)||options.maxActions<1)throw Error('Invalid experiment configuration');
+ options={maxActions:2500,playerCount:3,seat:0,randomBoard:true,friendlyRobber:true,featureSchema:FEATURE_SCHEMA,...input};
+ if(![FEATURE_SCHEMA,GOAL_FEATURE_SCHEMA].includes(options.featureSchema)||![3,4].includes(options.playerCount)||!Number.isInteger(options.seat)||options.seat<0||options.seat>=options.playerCount||!Number.isInteger(options.seed)||options.seed<1||options.seed>0xffffffff||!Number.isInteger(options.maxActions)||options.maxActions<1)throw Error('Invalid experiment configuration');
  learner='p'+options.seat;memory=new Map();steps=0;
  entropy=createEntropy({rngState:options.seed,idCounter:0},'rl-'+options.seed,0);
  const scenario=generateScenario(options.randomBoard?'random-island':'classic',entropy.randomInt);
@@ -66,7 +69,7 @@ function handle(m){
   const before=catanView(session,learner),changed=structuredClone(session);
   for(const p of changed.state.players.players)if(p.id!==learner){const counts=RESOURCES.map(r=>p.resources[r]).reverse();RESOURCES.forEach((r,i)=>p.resources[r]=counts[i]);p.developmentCards=p.developmentCards.map(c=>({...c,type:c.type==='knight'?'monopoly':'knight'}));}
   changed.deck.reverse();
-  const a=encode(before,pending.actions),b=encode(catanView(changed,learner),pending.actions);
+  const a=encodePosition(before,pending.actions,pending.goal),b=encodePosition(catanView(changed,learner),pending.actions,pending.goal);
   return {sameFeatures:canonical(a)===canonical(b),opponentsRedacted:before.state.players.players.filter(p=>p.id!==learner).every(p=>Object.values(p.resources).every(n=>n===0)&&p.developmentCards.length===0)};
  }
  if(m.op==='snapshot')return {revision:session.revision,view:catanView(session,learner)};

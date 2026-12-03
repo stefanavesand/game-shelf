@@ -24,7 +24,7 @@ class TrainingRun:
         self.cfg = configuration(cfg)
         self.run_dir = Path(run_dir).resolve()
         self.run_dir.mkdir(parents=True, exist_ok=True)
-        self.source = source_identity()
+        self.source = source_identity(self.cfg['feature_schema'])
         if device == 'mps' and not torch.backends.mps.is_available():
             raise RuntimeError('MPS unavailable; use --device cpu')
         self.device = torch.device(device)
@@ -41,7 +41,7 @@ class TrainingRun:
                 raise RuntimeError('Observation privacy check failed')
             self.obs_dim = len(sample['obs'])
             self.action_dim = len(sample['features'][0])
-            self.model = CandidatePolicy(self.obs_dim, self.action_dim, self.cfg['hidden']).to(self.device)
+            self.model = CandidatePolicy(self.obs_dim, self.action_dim, self.cfg['hidden'], self.cfg['trade_head']).to(self.device)
             self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.cfg['lr'])
             self.bc_model_state = copy.deepcopy(self.model.state_dict())
             self.training_game = 0
@@ -122,7 +122,7 @@ class TrainingRun:
             raise ValueError('Demonstrations and checkpoint must share compatible rules, features and architecture.')
         settings = ('demo_games', 'demo_validation_games', 'max_actions', 'player_count',
                     'random_board', 'friendly_robber', 'hidden')
-        if any(weights['config'][key] != self.cfg[key] for key in settings):
+        if any(configuration(weights['config'])[key] != self.cfg[key] for key in (*settings, 'trade_head')):
             raise ValueError('Demonstration settings or model shape mismatch.')
         if (weights['obs_dim'], weights['action_dim']) != (self.obs_dim, self.action_dim):
             raise ValueError('Checkpoint feature shape mismatch.')
@@ -131,18 +131,27 @@ class TrainingRun:
                           source_sha256=weights['source']['sha256'], source_commit=weights['source']['commit'])
         return saved['training'], saved['validation'], provenance
 
-    def imitate(self, reuse_run=None, bank_trade_weight=0):
+    def imitate(self, reuse_run=None, bank_trade_weight=0, demonstrations_from=None):
         if (self.run_dir / 'latest.pt').exists():
             raise FileExistsError('Run already has a checkpoint; resume it or choose a new run directory')
         if reuse_run is not None:
             data, validation, provenance = self._reuse_demonstrations(Path(reuse_run))
             self.imitation_inputs = {**provenance, 'bank_trade_weight': bank_trade_weight}
+        elif demonstrations_from is not None:
+            saved = torch.load(demonstrations_from, map_location='cpu', weights_only=False)
+            keys = ('feature_schema', 'demo_games', 'demo_validation_games', 'player_count', 'random_board',
+                    'friendly_robber', 'max_actions')
+            if (saved['source']['sha256'] != self.source['sha256']
+                    or any(saved['config'][key] != self.cfg[key] for key in keys)):
+                raise ValueError('Cached demonstrations must match the encoder, simulator and game settings.')
+            self.imitation_inputs = {'demonstrations_sha256': digest(demonstrations_from)}
+            data, validation = saved['training'], saved['validation']
         else:
             data = self.demonstrations(self.cfg['demo_games'], 10_000)
             validation = self.demonstrations(self.cfg['demo_validation_games'], 20_000)
         if not data or not validation:
             raise RuntimeError('No demonstration decisions')
-        torch.save(dict(source=self.source, training=data, validation=validation), self.run_dir / 'demonstrations.pt')
+        torch.save(dict(source=self.source, config=self.cfg, training=data, validation=validation), self.run_dir / 'demonstrations.pt')
         for epoch in trange(self.cfg['bc_epochs'], desc='Imitation learning'):
             losses = []
             order = self.rng.permutation(len(data))
@@ -254,7 +263,7 @@ class TrainingRun:
         return self.history
 
     def save(self, name='latest.pt'):
-        if self.source['sha256'] != source_identity()['sha256']:
+        if self.source['sha256'] != source_identity(self.cfg['feature_schema'])['sha256']:
             raise RuntimeError('Training sources changed during run; checkpoint not relabeled')
         payload = dict(schema_version=2, config=self.cfg, source=self.source,
             obs_dim=self.obs_dim, action_dim=self.action_dim, model=self.model.state_dict(),
@@ -275,7 +284,7 @@ class TrainingRun:
         data = torch.load(path or self.run_dir / 'latest.pt', map_location='cpu', weights_only=False)
         if data.get('schema_version') != 2 or data['source']['sha256'] != self.source['sha256']:
             raise ValueError('Checkpoint source mismatch; use explicit import-legacy for the original notebook')
-        if data['config'] != self.cfg or data['obs_dim'] != self.obs_dim or data['action_dim'] != self.action_dim:
+        if configuration(data['config']) != self.cfg or data['obs_dim'] != self.obs_dim or data['action_dim'] != self.action_dim:
             raise ValueError('Checkpoint settings/shape mismatch')
         self._restore(data)
         return self
@@ -306,7 +315,7 @@ class TrainingRun:
                 raise ValueError('Legacy rules/policy changed: '+relative)
         if digest(HERE / 'features.js') != legacy['feature_file_sha256'] or digest(HERE / 'bridge.mjs') != legacy['bridge_file_sha256']:
             raise ValueError('Legacy adapter/feature contract changed; explicit migration required')
-        if data['config'] != self.cfg or data['obs_dim'] != 945 or data['action_dim'] != 153:
+        if configuration(data['config']) != self.cfg or data['obs_dim'] != 945 or data['action_dim'] != 153:
             raise ValueError('Legacy config/shape mismatch')
         self._restore(data)
         current = copy.deepcopy(self.model.state_dict())

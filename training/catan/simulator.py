@@ -44,7 +44,7 @@ class Simulator:
     def reset(self, seed, seat=0, **overrides):
         options = dict(seed=int(seed), seat=int(seat), playerCount=self.cfg['player_count'],
             maxActions=self.cfg['max_actions'], randomBoard=self.cfg['random_board'],
-            friendlyRobber=self.cfg['friendly_robber'])
+            friendlyRobber=self.cfg['friendly_robber'], featureSchema=self.cfg['feature_schema'])
         options.update(overrides)
         return self.call(op='reset', options=options)
 

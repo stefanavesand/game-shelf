@@ -1,5 +1,8 @@
 """Shared defaults for CLI/notebook. Smoke settings do not demonstrate strength."""
+from .source import FEATURE_SCHEMA, FEATURE_SCHEMAS, GOAL_FEATURE_SCHEMA
+
 DEFAULTS = dict(
+    feature_schema=FEATURE_SCHEMA, trade_head=False,
     seed=20261202, player_count=3, random_board=True, friendly_robber=True,
     max_actions=2500, demo_games=4, demo_validation_games=1, bc_epochs=5,
     ppo_updates=4, rollout_steps=64, ppo_epochs=4, minibatch=32,
@@ -16,6 +19,10 @@ def configuration(overrides=None):
                 'ppo_updates', 'rollout_steps', 'ppo_epochs', 'minibatch', 'hidden'):
         if type(cfg[key]) is not int or cfg[key] < 1:
             raise ValueError(f'Positive integer required: {key}')
+    if cfg['feature_schema'] not in FEATURE_SCHEMAS or type(cfg['trade_head']) is not bool:
+        raise ValueError('Unsupported feature schema or trade head')
+    if cfg['trade_head'] and cfg['feature_schema'] != GOAL_FEATURE_SCHEMA:
+        raise ValueError('The trade head requires the goal-conditioned feature schema')
     if cfg['player_count'] not in (3, 4):
         raise ValueError('player_count must be 3 or 4')
     for key in ('random_board', 'friendly_robber'):
