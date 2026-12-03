@@ -15,7 +15,7 @@
     "demo_games": 64,
     "demo_validation_games": 12,
     "bc_epochs": 40,
-    "ppo_updates": 4,
+    "ppo_updates": 8,
     "rollout_steps": 64,
     "ppo_epochs": 4,
     "minibatch": 32,
@@ -25,8 +25,8 @@
     "gae_lambda": 0.95,
     "clip": 0.2,
     "value_coef": 0.5,
-    "entropy_start": 0.02,
-    "entropy_end": 0.005,
+    "entropy_start": 0.005,
+    "entropy_end": 0.001,
     "max_grad_norm": 0.5
   },
   "source": {
@@ -59,22 +59,22 @@
       "scripts/bots/shared-plan-policy.mjs": "eb9be0c749f6610fb79bd3adb1906effaa1dbf5ef00e6adb0b7fbf6d4f57e8f5",
       "scripts/bots/strategy-model.mjs": "5e63741ba46eefa08d303f3df6981fff0d08cd1b1b03f5c4ac98bd7b52bd1102",
       "scripts/bots/trade-policy.mjs": "db98ec879a2074d94e2b30c6eb6ddbf1d0aeda8adc6c528ef5d6907699c5defb",
-      "training/catan/artifacts.py": "39c5c34a710d73dfdbd2c7dec4f2e3d3e44e2dadc79a2ce74af6ca7aeeb9bfea",
-      "training/catan/bridge.mjs": "94e1f9c2645f1f6e5d07defe540a3f20dec8630d1205dd2108b9bad66508ca23",
+      "training/catan/artifacts.py": "25198d6f806bd199e38e85dab43fdc39798322da8a3bff03b82715b1ae5c539d",
+      "training/catan/bridge.mjs": "4e0e5671749c9331ded0992ca072204d18ee3c14564aecfbf992de90d74480ec",
       "training/catan/config.py": "0ff19d79ce728dc4c85f1f801f94dcb786af59a3298b360d4572de5a0b4036a6",
       "training/catan/features.js": "5b4d94492c23a8e2b572d55dfb7a80c11c5fdee3f674e540b15138fadde01e85",
       "training/catan/goal-features.js": "838543cdb3437ad34fa111ac59fcbfee78a33bc3d89aa116192c17f9214d6d22",
       "training/catan/model.py": "0086babb24101bf6a4f8515d107285d0e527cdc30a135eb92b0033ffad708a4a",
-      "training/catan/run.py": "04995b04c9ed71c5d694ef286e254ff55a77004e5617729dbaf58a4f7d7d8087",
+      "training/catan/run.py": "4b94d9d8755612f87166a1133335fdaccf49acbeaa701b3f8ed913e0b351b5b7",
       "training/catan/simulator.py": "83669ebb02d25ed52c9c46ea436414163e37ecc85990cfb04d3aaa253921ac98",
       "training/catan/source.py": "5eff8451e45da23055efbdb91036f84d0446623d9d77a84d90dba1d065bc7b3a",
-      "training/catan/trainer.py": "388da482dac48734f700994ae865395f9081aa80d0d6198f4086ce37bb1f987e"
+      "training/catan/trainer.py": "9450f9fd617f6b7b9053b4257ac074618d3461f51cb434ad29fb507134f26ef7"
     },
-    "sha256": "38376b2524a5f820b3fec015d2e05d99872cab117d7aa0412d889373bf2bc05e",
-    "commit": "ba1c5446de86ab989049e6b6d0d6b78094720a89"
+    "sha256": "2aa032ca6af647ade834fa9d02aed7d98e7bb1a2f1f63862f4926e40c0a26e17",
+    "commit": "b909704f96b8d85d8a1359ee3dbc681665c79edb"
   },
-  "checkpoint_sha256": "b9230a4fa43e418bed8545fb69216fd7638d9db2f2f66643f431b186ea8331d6",
-  "run_directory": "training/catan/runs/goal-trade-head",
+  "checkpoint_sha256": "677ac865a94af1eedc37a2e43f4c08578ef8007e493581568787017353f1cf72",
+  "run_directory": "training/catan/runs/self-play-low-entropy",
   "runtime_versions": {
     "python": "3.12.14",
     "architecture": "arm64",
@@ -97,24 +97,55 @@
   "policy_gate": "Standard handles non-economic actions first; network ranks economic candidates",
   "fallback": "Standard: experiments/bots/strategy-on.json",
   "training_summary": {
-    "updates": 0,
-    "completed_games": 0,
+    "updates": 8,
+    "completed_games": 13,
     "truncations": 0,
-    "learned_actions": {}
+    "learned_actions": {
+      "BUILD_ROAD": 54,
+      "END_TURN": 265,
+      "BANK_TRADE": 120,
+      "BUILD_SETTLEMENT": 31,
+      "BUILD_CITY": 42
+    },
+    "frozen_opponent_decisions": 400,
+    "games_by_frozen_opponent_count": {
+      "0": 6,
+      "1": 4,
+      "2": 3
+    },
+    "last_update": {
+      "update": 8,
+      "loss": 0.06405147537589073,
+      "entropy": 0.27209409326314926,
+      "value_loss": 0.14109799917787313,
+      "approx_kl": 0.003703964716180508,
+      "clip_fraction": 0.0546875,
+      "entropy_coef": 0.001,
+      "decisions_per_second": 7.000944507396609,
+      "completed_games": 13,
+      "truncations": 0,
+      "kl_from_parent": 0.08584676682949066
+    }
   },
   "files": {
     "evaluation.json": {
-      "sha256": "0971ed500a08911718fd7e029618c4d06e536844c66a5b220d9defce40aef1d4",
-      "bytes": 74295
+      "sha256": "b84c04a2ca3fa37ac1a5c021ac8060f33cfb6e18033e3f2efb8b5228ce00e750",
+      "bytes": 110188
     },
     "model.onnx": {
-      "sha256": "13dfe811fe669d5d03094e0f2b998b107450f4c915cd2dacc1699706a5934eca",
+      "sha256": "840e3154c053a3441cf4a5d642128738cdf5c558d02ece2052e4dcedf668ff50",
       "bytes": 877663
     },
     "parity-fixtures.json": {
-      "sha256": "016a575561d49dabddd9c65730c9db60fd9191adfce0963c43e078b585c0a5dd",
-      "bytes": 704755
+      "sha256": "05f95085f573c6767556772444309839152001822b329b00461421b35a1c4495",
+      "bytes": 705011
     }
+  },
+  "ppo_inputs": {
+    "checkpoint_sha256": "937734c89cc21f6f6e1f59d7fd2e44a91f4c41e0c794c0ae48aca6b435aef5ce",
+    "source_sha256": "38376b2524a5f820b3fec015d2e05d99872cab117d7aa0412d889373bf2bc05e",
+    "source_commit": "c83bf405dd8379585223c3912bce4f0ca7e07504",
+    "opponent_schedule": "rotate-0-to-all-frozen"
   },
   "imitation_inputs": {
     "demonstrations_sha256": "4990112756cd79b10b48b6b09fa54d4f4a0670735a9a991ce9b1ff317d3b513e"
