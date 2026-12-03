@@ -197,3 +197,7 @@ Original UI quantity scaling, relay Solo orchestration and diagnostic presentati
 ## Confirmed append replay — 2026-11-21
 
 Original client replay/refactoring and safety regressions reuse the existing session reducer and the inspected generic relay acknowledgement contract. No external implementation or dependency is imported. Backend source was inspected for metadata/CAS semantics; server files and database schema are unchanged. See [design](docs/RELAY_APPEND_OPTIMIZATION.md).
+
+## Experimental Solo bot weights
+
+The opt-in browser policy uses an original JavaScript evaluator and dense weights converted from the repository's trained ONNX candidate at `87b59e3`. It shares the browser-safe feature source with that training lab. The binary conversion and reproduction instructions are recorded in [the Experimental Solo bot notes](docs/EXPERIMENTAL_SOLO_BOT.md). The browser tests use the synthetic authorized observations from the same model bundle.

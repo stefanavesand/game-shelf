@@ -104,7 +104,7 @@ No `.onnx` is fabricated in this initial tooling commit. The first local `publis
 - Manifest: source hashes/commit, config/dimensions, checkpoint hash, runtime versions, action counts, parity backend/tolerances, evaluation status and `experimental_not_promoted`.
 - Parity fixtures include synthetic authorized views, candidates, features and expected logits/value for later browser encoder/inference tests.
 - Browser inputs: float32 `observation [B,945]`, float32 `candidates [B,C,153]`, bool `mask [B,C]`; outputs `logits [B,C]`, `value [B]`. Choose the highest valid logit for greedy evaluation.
-- This folder/models are outside the PWA packaging allowlist. No weights load in the app until a separately tested integration, versioned contract, Standard fallback and physical Safari/browser checks are implemented.
+- Training outputs remain outside the PWA packaging allowlist. The opt-in Experimental bot for offline Solo uses a pinned binary converted from the candidate at commit `87b59e3`. See [the runtime and release checks](../../docs/EXPERIMENTAL_SOLO_BOT.md). Publishing a new training candidate does not change the pinned runtime weights.
 
 ## Tests and verification limits
 
