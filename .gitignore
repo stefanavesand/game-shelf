@@ -39,3 +39,4 @@ training/catan/models/.export-*/
 
 # Generated copy of the shared browser-safe training encoder.
 play/bots/experimental/features.js
+play/bots/experimental/goal-features.js

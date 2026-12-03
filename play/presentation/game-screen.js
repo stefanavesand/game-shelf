@@ -1,14 +1,16 @@
+import {botModelLabel} from '../bots/experimental/policy.js';
 import {esc,button} from './html.js';
 import {activityMarkup,activityEntry} from './activity.js';
 const colors={red:'#b82923',blue:'#1469ac',orange:'#b58117',green:'#397252'};
 // One stable component tree: only CSS placement responds to the viewport.
-export function gameScreen({view:v,heading,description,actor,actors,resources,placements,actions,recovery,cards,offer,continueOffer,entries,flowActions='',saving=false,experimentalSeats=[]}){
+export function gameScreen({view:v,heading,description,actor,actors,resources,placements,actions,recovery,cards,offer,continueOffer,entries,flowActions='',saving=false,experimentalSeats=[],experimentalBot}){
  const g=v.state.game,roll=g.lastRoll;
+ const modelLabel=botModelLabel(experimentalBot);
  const mixed=experimentalSeats.length===1;
  const players=v.state.players.players.map(p=>{
   const bot=v.seats.some(s=>s.id===p.id&&s.kind==='bot');
-  const label=mixed&&bot?(experimentalSeats.includes(p.id)?'Experimental':'Standard'):'';
-  return `<button type="button" id="player-${esc(p.id)}" data-action="player:${esc(p.id)}" aria-label="${esc(p.name)}${label?' · '+label:''} score breakdown, ${g.finalScores?.[p.id]??p.victoryPoints} VP" data-player="${esc(p.id)}" class="player ${actors.includes(p.id)?'is-acting':''} ${p.id===v.you?'you':''}" style="--player-color:${colors[p.color]||colors.red}" title="${esc(p.name)} · ${p.resourceCount} resources · ${p.devCardCount} cards"><strong>${esc(p.name)}${p.id===v.you?' · You':''}</strong>${label?`<span class="bot-policy-label">${label}</span>`:''}<span class="player-points">${g.finalScores?.[p.id]??p.victoryPoints} VP</span>${bot?'<span class="bot-tag" aria-label="Bot">Bot</span>':''}</button>`;
+  const label=bot?(experimentalSeats.includes(p.id)?modelLabel:mixed?'Standard':''):'';
+  return `<button type="button" id="player-${esc(p.id)}" data-action="player:${esc(p.id)}" aria-label="${esc(p.name)}${label?' · '+label:''} score breakdown, ${g.finalScores?.[p.id]??p.victoryPoints} VP" data-player="${esc(p.id)}" class="player ${actors.includes(p.id)?'is-acting':''} ${p.id===v.you?'you':''}" style="--player-color:${colors[p.color]||colors.red}" title="${esc(p.name)}${label?' · '+label:''} · ${p.resourceCount} resources · ${p.devCardCount} cards"><strong>${esc(p.name)}${p.id===v.you?' · You':''}</strong>${label?`<span class="bot-policy-label">${label}</span>`:''}<span class="player-points">${g.finalScores?.[p.id]??p.victoryPoints} VP</span>${bot?'<span class="bot-tag" aria-label="Bot">Bot</span>':''}</button>`;
  }).join('');
  const records=entries??v.history.map(h=>{const e=activityEntry(v,h);if(h.revision===v.revision&&h.message==='roll dice')e.roll=g.lastRoll;return e;});
  const feed=activityMarkup(records);

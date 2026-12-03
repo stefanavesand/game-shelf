@@ -3,7 +3,7 @@ import {scenarioName} from '../catan/rules/scenarios.js';
 import {makeScenario} from '../core/scenario.js';
 import {randomEffects} from '../core/random-effects.js';
 import {createPlannerRunner} from '../bots/client.js';
-import {EXPERIMENTAL_SOLO,experimentalAction} from '../bots/experimental/policy.js';
+import {EXPERIMENTAL_SOLO,MIXED_SOLO_MODEL,botModelLabel,experimentalAction} from '../bots/experimental/policy.js';
 import {PLANNER_POLICY,supportedPolicy} from '../bots/contract.js';
 import {createCatanModule,catanConfig} from '../catan/module.js';
 import {CATAN_ARTIFACT} from '../catan/artifact.js';
@@ -12,7 +12,7 @@ import {RuleRejection} from '../relay/replica.js';
 import {PlayError,locked} from '../core/errors.js';
 // Older Experimental saves used the learned policy for every bot.
 function experimentalSeats(game){
- return game.experimentalBot===EXPERIMENTAL_SOLO
+ return botModelLabel(game.experimentalBot)
    ?game.experimentalSeats??game.state.snapshot.seats.filter(seat=>seat.kind==='bot').map(seat=>seat.id)
    :[];
 }
@@ -32,10 +32,11 @@ export function createLocalClient({planner=createPlannerRunner(),storage=createL
  async function bots(lib,game,budget=8){for(let i=0;i<Math.min(8,budget);i++){const actor=module.botActor(game.state);if(!actor)return;let command={actor},memories;
    if(game.botPolicy){
     const view=module.view(game.state,actor);
+    const model=experimentalSeats(game).includes(actor)?game.experimentalBot:null;
     let result;
-    try{result=await planner.decide(view,game.botMemory?.[actor]||null,game.botPolicy);}catch(error){throw new PlayError('BOT_FAILURE',error.message);}
-    const action=experimentalSeats(game).includes(actor)
-      ?await experimentalAction(view,result.action,proposal=>module.apply(game.state,'p1',{actor,action:proposal},{},{coordinatorId:'p1'}))
+    try{result=await planner.decide(view,game.botMemory?.[actor]||null,game.botPolicy,model===MIXED_SOLO_MODEL);}catch(error){throw new PlayError('BOT_FAILURE',error.message);}
+    const action=model
+      ?await experimentalAction(view,result.action,proposal=>module.apply(game.state,'p1',{actor,action:proposal},{},{coordinatorId:'p1'}),{model,goal:result.goal})
       :result.action;
     command={actor,action};memories={...game.botMemory,[actor]:result.memory};
    }
@@ -47,7 +48,7 @@ export function createLocalClient({planner=createPlannerRunner(),storage=createL
   inspect:()=>lock(async()=>{const lib=await load(),g=lib.games[lib.current];if(local&&g)await verify(g);return {state:{schemaVersion:1,roomId:local?lib.current:null,pending:null,persistent:lib.persistent},principalId:'local',packet:local&&g?packet(g):null};}),
   games:(artifact=CATAN_ARTIFACT.compatibilityId)=>lock(async()=>Object.entries((await load()).games).filter(([,g])=>!g.abandoned).map(([roomId,g])=>{
    const snapshot=g.state?.snapshot,seats=Array.isArray(snapshot?.seats)?snapshot.seats:[],compatible=g.artifact===artifact&&supportedPolicy(g.botPolicy);
-   return {roomId,status:snapshot?.state?.game?.phase==='ended'?'ended':'playing',players:seats.map(s=>s.name),mode:'solo',lastPlayedAt:g.lastPlayedAt||0,scenario:compatible?scenarioName(snapshot?.state):null,playerCount:seats.length,botLevel:g.experimentalBot===EXPERIMENTAL_SOLO?(g.experimentalSeats?'mixed':'experimental'):seats.find(s=>s.kind==='bot')?.level,local:true,compatible};
+   return {roomId,status:snapshot?.state?.game?.phase==='ended'?'ended':'playing',players:seats.map(s=>s.name),mode:'solo',lastPlayedAt:g.lastPlayedAt||0,scenario:compatible?scenarioName(snapshot?.state):null,playerCount:seats.length,experimentalBot:g.experimentalBot,botLevel:botModelLabel(g.experimentalBot)?(g.experimentalSeats?'mixed':'experimental'):seats.find(s=>s.kind==='bot')?.level,local:true,compatible};
   })),
   resume:(roomId,options={})=>lock(async()=>{const lib=await load(),g=lib.games[roomId];if(!g||g.abandoned)return null;await verify(g);g.lastPlayedAt=now();lib.current=roomId;lib.local=true;await storage.save(lib);local=true;await bots(lib,g,options.botBudget);return packet(g);}),
   refresh:(options={})=>lock(async()=>{const lib=await load(),g=lib.games[lib.current];if(!local||!g)return null;await verify(g);await bots(lib,g,options.botBudget);return packet(g);}),
@@ -59,7 +60,7 @@ export function createLocalClient({planner=createPlannerRunner(),storage=createL
     try{lib.persistent=globalThis.navigator?.storage?.persist?await navigator.storage.persist():false;}catch{lib.persistent=false;}
     const roster=state.snapshot.seats.filter(seat=>seat.kind==='bot');
     const experimentalSeat=mixed?roster[config.seed%roster.length].id:null;
-    const g={lastPlayedAt:now(),artifact:CATAN_ARTIFACT.compatibilityId,state,hash:await digest(state),botPolicy:PLANNER_POLICY,botMemory:{},botMemoryHash:await digest({}),...(experimental?{experimentalBot:EXPERIMENTAL_SOLO,...(mixed?{experimentalSeats:[experimentalSeat]}:{})}:{})};lib.games[roomId]=g;lib.current=roomId;lib.local=true;await storage.save(lib);local=true;await bots(lib,g,options.botBudget);return packet(g);
+    const g={lastPlayedAt:now(),artifact:CATAN_ARTIFACT.compatibilityId,state,hash:await digest(state),botPolicy:PLANNER_POLICY,botMemory:{},botMemoryHash:await digest({}),...(experimental?{experimentalBot:mixed?MIXED_SOLO_MODEL:EXPERIMENTAL_SOLO,...(mixed?{experimentalSeats:[experimentalSeat]}:{})}:{})};lib.games[roomId]=g;lib.current=roomId;lib.local=true;await storage.save(lib);local=true;await bots(lib,g,options.botBudget);return packet(g);
    }
    const g=lib.games[lib.current];if(!g||args.roomId!==lib.current)throw new PlayError('PROTOCOL_ERROR','Choose a saved local game.');await verify(g);
    if(args.expectedRevision!==g.state.snapshot.revision)return {ok:false,apiVersion:1,error:{code:'revision_conflict',message:'The game changed. Review your action again.'}};

@@ -116,7 +116,7 @@ No `.onnx` is fabricated in this initial tooling commit. The first local `publis
 - Manifest: source hashes/commit, config/dimensions, checkpoint hash, runtime versions, action counts, parity backend/tolerances, evaluation status and `experimental_not_promoted`.
 - Parity fixtures include synthetic authorized views, candidates, features and expected logits/value for later browser encoder/inference tests.
 - Browser inputs: float32 `observation [B,945]`, float32 `candidates [B,C,153]`, bool `mask [B,C]`; outputs `logits [B,C]`, `value [B]`. Choose the highest valid logit for greedy evaluation.
-- Training outputs remain outside the PWA packaging allowlist. The opt-in Experimental bot for offline Solo uses a pinned binary converted from the candidate at commit `87b59e3`. See [the runtime and release checks](../../docs/EXPERIMENTAL_SOLO_BOT.md). Publishing a new training candidate does not change the pinned runtime weights.
+- Training outputs remain outside the PWA packaging allowlist. Offline Solo uses weights pinned independently from candidate publication. Model v1 comes from `87b59e3` and Model v2 comes from `a455393`. See [the runtime and release checks](../../docs/EXPERIMENTAL_SOLO_BOT.md). Publishing a new training candidate does not change the pinned runtime weights.
 
 ## Tests and verification limits
 
@@ -128,7 +128,7 @@ Standard-library/Node tests cover real IPC, privacy, exact legacy feature/candid
 
 ## Goal-conditioned experiments
 
-The optional `economic-goal-candidates-v2` schema keeps the v1 board encoding and appends the Standard planner's selected goal, hand shortfalls before and after each legal action, and whether a road advances the selected route. The original PWA continues to import the v1 encoder.
+The optional `economic-goal-candidates-v2` schema keeps the v1 board encoding and appends the Standard planner's selected goal, hand shortfalls before and after each legal action, and whether a road advances the selected route. The PWA imports v1 for its legacy model and v2 for the pinned mixed-Solo model.
 
 Set `"feature_schema": "economic-goal-candidates-v2"` for a new training run. Set `"trade_head": true` to add a residual score that applies only to bank-trade candidates. All legal actions still compete in one softmax. Train the single scorer first, then pass `--demonstrations-from` with that run's `demonstrations.pt` to train the trade head from fresh weights using exactly the same examples and validation split. Compare both on matched fresh boards. V1 feature arrays lack planner goals and require fresh trajectories for these experiments.
 

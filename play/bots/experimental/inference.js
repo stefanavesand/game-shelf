@@ -1,9 +1,15 @@
 import {encode} from './features.js';
+import {encodeGoal} from './goal-features.js';
+import {EXPERIMENTAL_SOLO, MIXED_SOLO_MODEL} from './policy.js';
 
-const weightHash = '743ddd59d00aa535c78d3480edbe3eb3920f5f2a94f647d6c305e92a563bc3a8';
-const shapes = [[945, 128], [128, 128], [281, 128], [128, 1]];
+const models = {
+  [EXPERIMENTAL_SOLO]: {file: './solo-v1.bin', encode, features: 153,
+    sha256: '743ddd59d00aa535c78d3480edbe3eb3920f5f2a94f647d6c305e92a563bc3a8'},
+  [MIXED_SOLO_MODEL]: {file: './solo-v2.bin', encode: encodeGoal, features: 184, tradeHead: true,
+    sha256: 'f4f233e0f68a336be339969d7c16b4062dbe5768fbdf2ae72b38d173a8781737'}
+};
 
-function readLayers(bytes) {
+function readLayers(bytes, shapes) {
   const view = new DataView(bytes);
   const count = shapes.reduce((total, [inputs, outputs]) => total + (inputs + 1) * outputs, 0);
   if (view.byteLength !== count * 4) throw Error('Invalid Experimental bot weight size.');
@@ -25,27 +31,35 @@ function dense(input, {weights, bias}, activation = Math.tanh) {
   });
 }
 
-let weights;
-async function loadWeights() {
-  const response = await fetch(new URL('./solo-v1.bin', import.meta.url), {signal: AbortSignal.timeout(2500)});
+const cachedWeights = new Map();
+async function loadWeights(model) {
+  const scorer = [[128 + model.features, 128], [128, 1]];
+  const shapes = [[945, 128], [128, 128], ...scorer, ...(model.tradeHead ? scorer : [])];
+  const response = await fetch(new URL(model.file, import.meta.url), {signal: AbortSignal.timeout(2500)});
   if (!response.ok) throw Error('Experimental bot weights are unavailable.');
   const bytes = await response.arrayBuffer();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
     byte => byte.toString(16).padStart(2, '0')).join('');
-  if (hash !== weightHash) throw Error('Invalid Experimental bot weight hash.');
-  return readLayers(bytes);
+  if (hash !== model.sha256) throw Error('Invalid Experimental bot weight hash.');
+  return readLayers(bytes, shapes);
 }
 
-export async function rankEconomics(view, actions) {
-  const {obs, features} = encode(view, actions);
-  if (obs.length !== 945 || features.some(row => row.length !== 153)) throw Error('Unsupported Experimental bot features.');
+const score = (input, first, last) => dense(dense(input, first), last, value => value)[0];
+
+export async function rankEconomics(view, actions, {model = EXPERIMENTAL_SOLO, goal} = {}) {
+  const config = models[model];
+  if (!config) throw Error('Unknown Experimental bot model.');
+  const {obs, features} = config.encode(view, actions, goal);
+  if (obs.length !== 945 || features.some(row => row.length !== config.features)) throw Error('Unsupported Experimental bot features.');
   // Retry a failed load on the next browser session.
-  const [encoderInput, encoderOutput, actorInput, actorOutput] = await (weights ??= loadWeights());
+  if (!cachedWeights.has(model)) cachedWeights.set(model, loadWeights(config));
+  const [encoderInput, encoderOutput, actorInput, actorOutput, tradeInput, tradeOutput] = await cachedWeights.get(model);
   const context = dense(dense(Float32Array.from(obs), encoderInput), encoderOutput);
-  const input = new Float32Array(281);
+  const input = new Float32Array(128 + config.features);
   input.set(context);
-  return features.map(row => {
+  return features.map((row, index) => {
     input.set(row, context.length);
-    return dense(dense(input, actorInput), actorOutput, value => value)[0];
+    const base = score(input, actorInput, actorOutput);
+    return tradeInput && actions[index].type === 'BANK_TRADE' ? base + score(input, tradeInput, tradeOutput) : base;
   });
 }

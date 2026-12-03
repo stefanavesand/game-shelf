@@ -2,11 +2,11 @@
 
 New offline Solo games offer Experimental in the Bot level menu. Standard remains the default. The save records the version of the Experimental policy separately from the rule state. The rules still see Standard seats, and the Standard planner still owns its per-seat memory. Existing and online games keep their established options.
 
-Choose **Standard + Experimental** in offline Solo to seat one Experimental bot and fill the remaining bot seats with Standard. The game shows each bot’s policy in the player row and preserves the assignment on resume. This works with three or four total players.
+Choose **Standard + Model v2** in offline Solo to seat one goal-conditioned model and fill the remaining bot seats with Standard. Each bot's policy is labeled in the player row and preserved on resume. This works with three or four total players. Existing mixed games keep Model v1. New all-model Solo games can still choose Model v1.
 
 The model ranks projected legal economic actions only on main-phase decisions when Standard proposes an economic action and there is no pending offer. Bank choices use the applicable unit rate, and the adapter validates a Standard batched proposal before adding it. Standard supplies the fallback if the model asset or inference fails. The rules apply the resulting action through the usual Solo command path.
 
-The pinned weights came from the ONNX export at `87b59e3`. The held-out run covered three seats across four boards. The candidate won 0 of 12 rotations, and Standard won 4 of 12. The browser evaluates the actor on the same features and uses the model's highest legal logit. The conversion script extracts the dense actor and encoder weights as little-endian float32, and the PWA verifies the exact binary hash. To reproduce it from the pinned export:
+Model v1 came from the ONNX export at `87b59e3`. The held-out run covered three seats across four boards. The candidate won 0 of 12 rotations, and Standard won 4 of 12. The browser evaluates the actor on the same features and uses the model's highest legal logit. The conversion script extracts the dense actor and encoder weights as little-endian float32, and the PWA verifies the exact binary hash. To reproduce it from the pinned export:
 
 ```sh
 git show 87b59e3:training/catan/models/candidate/model.onnx > /tmp/experimental-solo-v1.onnx
@@ -64,3 +64,14 @@ Three pairs started from the same goal-conditioned imitation checkpoint and used
 | Total | 24/108, 7.41 | 19/108, 7.50 |
 
 All six models were evaluated against Standard on the same 12 fresh boards, seeds 3001100–3001111, with the tracked seat rotated. The shared imitation parent won 8/36 and averaged 7.53 VP. The all-Standard control won 12/36 and averaged 7.92 VP. A descriptive bootstrap that resamples paired training runs and board blocks gives a 95% interval of −12.0 to +2.8 percentage points for mixed minus Standard-only win rate. The benefit of frozen opponents remains unproven under this small training budget. The exported checkpoint is the median-win Standard-only replicate. Use Standard as the next training control and prioritize labeling decisions in learner-generated late-game positions.
+
+### Model v2 in mixed Solo
+
+The Model v2 release uses the goal-conditioned imitation checkpoint at `a455393`. The selection compared three checkpoints on Random Island boards with Friendly robber and seat rotation, using seeds 3001200–3001223. The imitation checkpoint and lower-entropy frozen-opponent PPO each won 19/72. Imitation averaged 7.54 VP, compared with PPO's 7.38 VP. The strongest replicate from the preceding Standard-only PPO comparison won 16/72 and averaged 7.42 VP. The Standard control won 24/72 and averaged 7.68 VP. All evaluation games finished.
+
+The browser uses the Standard planner's selected goal, the v2 candidate encoder, and the shared scorer with its bank-trade head. Model v2 falls back to Standard when the model cannot run. Standard seats use the established planner directly.
+
+```sh
+git show a455393:training/catan/models/candidate/model.onnx > /tmp/experimental-solo-v2.onnx
+.venv/bin/python -m training.catan.export_browser_weights /tmp/experimental-solo-v2.onnx play/bots/experimental/solo-v2.bin --version v2
+```
