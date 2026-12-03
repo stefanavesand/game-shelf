@@ -49,6 +49,18 @@ python -m training.catan.run evaluate --run-dir training/catan/runs/local --seed
 
 CPU is the default for this small network. `--device mps` uses Apple Metal when available. It does not accelerate the Node simulator. At the owner's observed ~5 learned decisions/second, 10,000 decisions alone take about 33 minutes, plus demonstrations/evaluation/export. Profile before scaling up. Actual throughput varies with reached positions.
 
+## Warm-start imitation from an existing run
+
+`resume` continues PPO using the same settings, model, optimizer and random state. It starts a fresh game after restoring the checkpoint. To run a new imitation experiment with the same encoder and board settings, reuse a trusted local imitation checkpoint and its saved training and validation demonstrations:
+
+```sh
+python -m training.catan.run train --config training/catan/runs/parity-imitation/config.json \
+  --run-dir training/catan/runs/trade-finetune --reuse-run training/catan/runs/parity-imitation \
+  --bank-trade-weight 0.4 --imitation-only
+```
+
+Choose the number of imitation epochs and learning rate in the new config. Transfer starts with a fresh optimizer. The extra bank-trade loss ranks legal bank trades when Standard chose one, alongside the full economic-action classification loss. Cached validation rows keep their original split. Evaluate the resulting checkpoint on new game seeds. The export records the input checkpoint and demonstration hashes. Changes to features, rules, the Standard profile, candidate generation or model architecture need an explicit migration before reuse.
+
 ## Keep the weights already trained with the standalone notebook
 
 Only load your own trusted `.pt` files: `torch.load(..., weights_only=False)` uses pickle. The exact original notebook's schema/hash, upstream rule/policy bytes, feature contract and dimensions are checked before migration:

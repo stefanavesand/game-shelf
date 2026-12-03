@@ -1,6 +1,7 @@
 """Run from the repository root: python -m training.catan.run --help."""
 import argparse
 import json
+import math
 from pathlib import Path
 import shutil
 import subprocess
@@ -19,6 +20,9 @@ def main(argv=None):
         command.add_argument('--device', choices=['cpu', 'mps'], default='cpu')
         if name == 'train':
             command.add_argument('--config', type=Path, default=HERE / 'smoke.json')
+            command.add_argument('--reuse-run', type=Path, help='Warm-start from a trusted local imitation checkpoint and its demonstrations')
+            command.add_argument('--bank-trade-weight', type=float, default=0, help='Additional within-bank-trade ranking loss when reusing demonstrations')
+            command.add_argument('--imitation-only', action='store_true')
         if name in ('train', 'resume'):
             command.add_argument('--updates', type=int)
         if name == 'evaluate':
@@ -71,11 +75,15 @@ def main(argv=None):
         raise ValueError('--updates must be positive')
     if args.command == 'evaluate' and (args.seed_count < 1 or args.seed_start < 1):
         raise ValueError('Positive evaluation seed range required')
+    if args.command == 'train' and (not math.isfinite(args.bank_trade_weight) or args.bank_trade_weight < 0
+            or (args.bank_trade_weight and not args.reuse_run)):
+        raise ValueError('Bank-trade weight must be nonnegative and requires --reuse-run.')
     run = TrainingRun(run_dir, cfg, args.device)
     try:
         if args.command == 'train':
-            run.imitate()
-            run.train(args.updates)
+            run.imitate(args.reuse_run, args.bank_trade_weight)
+            if not args.imitation_only:
+                run.train(args.updates)
         elif args.command == 'import-legacy':
             run.import_legacy(args.checkpoint)
         else:

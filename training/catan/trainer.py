@@ -48,6 +48,7 @@ class TrainingRun:
             self.state = None
             self.history, self.bc_history, self.completed_games = [], [], []
             self.action_counts = Counter()
+            self.imitation_inputs = None
         except BaseException:
             self.sim.close()
             raise
@@ -103,11 +104,42 @@ class TrainingRun:
                     nontrivial_accuracy=nontrivial_correct/max(1, nontrivial_total),
                     nontrivial_decisions=nontrivial_total)
 
-    def imitate(self):
+    def _reuse_demonstrations(self, run_dir):
+        checkpoint = run_dir / 'imitation.pt'
+        dataset = run_dir / 'demonstrations.pt'
+        # Both inputs are trusted local files. Only training and export implementation
+        # may change between runs; rules, labels, feature bytes and model must match.
+        weights = torch.load(checkpoint, map_location='cpu', weights_only=False)
+        saved = torch.load(dataset, map_location='cpu', weights_only=False)
+        training_files = {f'training/catan/{name}.py' for name in ('trainer', 'run', 'artifacts')}
+        expected_files = {k: v for k, v in self.source['files'].items() if k not in training_files}
+
+        def compatible(source):
+            return (source['feature_schema'] == self.source['feature_schema']
+                    and {k: v for k, v in source['files'].items() if k not in training_files} == expected_files)
+        if (weights.get('schema_version') != 2 or not compatible(weights['source'])
+                or saved['source']['sha256'] != weights['source']['sha256']):
+            raise ValueError('Demonstrations and checkpoint must share compatible rules, features and architecture.')
+        settings = ('demo_games', 'demo_validation_games', 'max_actions', 'player_count',
+                    'random_board', 'friendly_robber', 'hidden')
+        if any(weights['config'][key] != self.cfg[key] for key in settings):
+            raise ValueError('Demonstration settings or model shape mismatch.')
+        if (weights['obs_dim'], weights['action_dim']) != (self.obs_dim, self.action_dim):
+            raise ValueError('Checkpoint feature shape mismatch.')
+        self.model.load_state_dict(weights['model'])
+        provenance = dict(checkpoint_sha256=digest(checkpoint), demonstrations_sha256=digest(dataset),
+                          source_sha256=weights['source']['sha256'], source_commit=weights['source']['commit'])
+        return saved['training'], saved['validation'], provenance
+
+    def imitate(self, reuse_run=None, bank_trade_weight=0):
         if (self.run_dir / 'latest.pt').exists():
             raise FileExistsError('Run already has a checkpoint; resume it or choose a new run directory')
-        data = self.demonstrations(self.cfg['demo_games'], 10_000)
-        validation = self.demonstrations(self.cfg['demo_validation_games'], 20_000)
+        if reuse_run is not None:
+            data, validation, provenance = self._reuse_demonstrations(Path(reuse_run))
+            self.imitation_inputs = {**provenance, 'bank_trade_weight': bank_trade_weight}
+        else:
+            data = self.demonstrations(self.cfg['demo_games'], 10_000)
+            validation = self.demonstrations(self.cfg['demo_validation_games'], 20_000)
         if not data or not validation:
             raise RuntimeError('No demonstration decisions')
         torch.save(dict(source=self.source, training=data, validation=validation), self.run_dir / 'demonstrations.pt')
@@ -119,6 +151,15 @@ class TrainingRun:
                 logits, _ = self.model(*self.batch(batch))
                 labels = torch.tensor([r['teacher'] for r in batch], device=self.device)
                 loss = nn.functional.cross_entropy(logits, labels)
+                if bank_trade_weight:
+                    trade_rows = [i for i, row in enumerate(batch) if row['actions'][row['teacher']]['type'] == 'BANK_TRADE']
+                    if trade_rows:
+                        trade_mask = torch.zeros_like(logits[trade_rows], dtype=torch.bool)
+                        for i, row_index in enumerate(trade_rows):
+                            for j, action in enumerate(batch[row_index]['actions']):
+                                trade_mask[i, j] = action['type'] == 'BANK_TRADE'
+                        trade_logits = logits[trade_rows].masked_fill(~trade_mask, -1e9)
+                        loss = loss + bank_trade_weight * nn.functional.cross_entropy(trade_logits, labels[trade_rows])
                 self.optimizer.zero_grad(set_to_none=True)
                 loss.backward()
                 nn.utils.clip_grad_norm_(self.model.parameters(), self.cfg['max_grad_norm'])
@@ -219,6 +260,7 @@ class TrainingRun:
             obs_dim=self.obs_dim, action_dim=self.action_dim, model=self.model.state_dict(),
             optimizer=self.optimizer.state_dict(), bc_model_state=self.bc_model_state,
             history=self.history, bc_history=self.bc_history, completed_games=self.completed_games,
+            imitation_inputs=self.imitation_inputs,
             training_game=self.training_game, action_counts=dict(self.action_counts),
             numpy_rng=self.rng.bit_generator.state, torch_rng=torch.get_rng_state(), python_rng=random.getstate())
         temp = self.run_dir / (name+'.tmp')
@@ -244,6 +286,7 @@ class TrainingRun:
         self.bc_model_state = data['bc_model_state']
         self.history = data['history']
         self.bc_history = data.get('bc_history', [])
+        self.imitation_inputs = data.get('imitation_inputs')
         self.completed_games = data['completed_games']
         self.training_game = data['training_game']
         self.action_counts = Counter(data.get('action_counts', {}))
@@ -280,7 +323,11 @@ class TrainingRun:
         trained = copy.deepcopy(self.model.state_dict())
         evaluation = Simulator(self.cfg, self.run_dir)
         rows = []
-        policies = ['standard', 'imitation', 'ppo'] if include_imitation else ['standard', 'ppo']
+        policies = ['standard']
+        if include_imitation or not self.history:
+            policies.append('imitation')
+        if self.history:
+            policies.append('ppo')
         try:
             for seed in tqdm(seeds, desc='Held-out seed blocks'):
                 for seat in range(self.cfg['player_count']):

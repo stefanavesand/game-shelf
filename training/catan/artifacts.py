@@ -156,6 +156,8 @@ def export_bundle(run, directory=None):
             training_summary=dict(updates=len(run.history), completed_games=len(run.completed_games),
                 truncations=sum(g['truncated'] for g in run.completed_games), learned_actions=dict(run.action_counts)),
             files={name: dict(sha256=digest(folder / name), bytes=(folder / name).stat().st_size) for name in sorted(REQUIRED)})
+        if run.imitation_inputs is not None:
+            manifest['imitation_inputs'] = run.imitation_inputs
         write_json(folder / 'manifest.json', manifest)
         verify_bundle(folder, runtime=True)
         # All files passed validation before replacing the previous experimental candidate.
