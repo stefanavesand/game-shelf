@@ -144,4 +144,6 @@ python -m training.catan.run fork-self-play --config /path/to/ppo-config.json \
 
 The learner starts from the parent weights with a fresh optimizer. The simulator rotates through zero, one, and up to all opponent seats using a frozen copy of that parent. Every lineup stays fixed for the game. Opponents use greedy scores and each seat sees its own legal projected choices. Standard fills remaining seats and still handles decisions outside the learned gate. Only learner decisions enter PPO updates. Resume preserves the opponent snapshot and starts a fresh game.
 
+Use `--standard-only` for the fixed-Standard control. Pair it with a mixed-opponent run using the same parent checkpoint, RNG seed, `--board-seed-start`, and decision budget. For concurrent forks, use a unique `--bundle-dir` under `training/catan/models/.export-*` per run, then use `publish` to deliver the evaluated candidate.
+
 To compare exploration schedules, keep seeds, budget and parent fixed and vary `entropy_start` and `entropy_end`. Training metrics record action counts, sampled policy entropy, KL from the frozen parent, and completed/capped games. Ordinary `evaluate` measures the parent and updated model using greedy actions against Standard on fresh boards.

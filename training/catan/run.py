@@ -28,6 +28,9 @@ def main(argv=None):
         if name == 'fork-self-play':
             command.add_argument('--config', type=Path, required=True)
             command.add_argument('--checkpoint', type=Path, required=True, help='Trusted parent imitation checkpoint')
+            command.add_argument('--standard-only', action='store_true', help='Use Standard at every opponent seat')
+            command.add_argument('--board-seed-start', type=int, default=1_000_000)
+            command.add_argument('--bundle-dir', type=Path, help='Separate export directory under training/catan/models')
         if name in ('train', 'fork-self-play', 'resume'):
             command.add_argument('--updates', type=int)
         if name == 'evaluate':
@@ -90,7 +93,7 @@ def main(argv=None):
             if not args.imitation_only:
                 run.train(args.updates)
         elif args.command == 'fork-self-play':
-            run.fork_self_play(args.checkpoint)
+            run.fork_self_play(args.checkpoint, standard_only=args.standard_only, board_seed_start=args.board_seed_start)
             run.train(args.updates)
         elif args.command == 'import-legacy':
             run.import_legacy(args.checkpoint)
@@ -101,7 +104,7 @@ def main(argv=None):
             elif args.command == 'evaluate':
                 report = run.evaluate(range(args.seed_start, args.seed_start+args.seed_count))
                 print(json.dumps(summarize(report['rows']), indent=2))
-        directory = export_bundle(run)
+        directory = export_bundle(run, directory=getattr(args, 'bundle_dir', None))
         print('Exported and verified:', directory)
         if args.command == 'publish':
             branch = publish(directory, push=args.push)

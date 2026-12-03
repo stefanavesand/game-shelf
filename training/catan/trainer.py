@@ -193,9 +193,11 @@ class TrainingRun:
         write_json(self.run_dir / 'imitation-metrics.json', self.bc_history)
         return self.bc_history
 
-    def fork_self_play(self, checkpoint):
+    def fork_self_play(self, checkpoint, *, standard_only=False, board_seed_start=1_000_000):
         # This migration adds opponent routing. The projected encoder, action gate
         # and parameter layout retain their meanings for the recorded parent.
+        if not 1_000_000 <= board_seed_start < 2_000_000:
+            raise ValueError('Training board seed must be in the reserved PPO range.')
         data = torch.load(checkpoint, map_location='cpu', weights_only=False)
         source = data['source']
         previous_bridge = '94e1f9c2645f1f6e5d07defe540a3f20dec8630d1205dd2108b9bad66508ca23'
@@ -213,7 +215,8 @@ class TrainingRun:
         self.model.load_state_dict(data['model'])
         self.bc_model_state = copy.deepcopy(self.model.state_dict())
         self.ppo_inputs = dict(checkpoint_sha256=digest(checkpoint), source_sha256=source['sha256'],
-                               source_commit=source['commit'], opponent_schedule='rotate-0-to-all-frozen')
+                               source_commit=source['commit'], board_seed_start=board_seed_start,
+                               opponent_schedule='standard-only' if standard_only else 'rotate-0-to-all-frozen')
         self.imitation_inputs = data.get('imitation_inputs')
         self.bc_history = data.get('bc_history', [])
         self.save()
@@ -238,12 +241,17 @@ class TrainingRun:
         count = self.cfg['player_count']
         self.learner_seat = game % count
         opponents = [(self.learner_seat + offset) % count for offset in range(1, count)]
-        frozen_count = (game // count) % count if self.ppo_inputs else 0
+        inputs = self.ppo_inputs or {}
+        mixed = inputs.get('opponent_schedule') == 'rotate-0-to-all-frozen'
+        frozen_count = (game // count) % count if mixed else 0
         # Alternate clockwise and counterclockwise when only part of the lineup is frozen.
         if (game // (count * count)) % 2:
             opponents.reverse()
         self.frozen_seats = opponents[:frozen_count]
-        state = self.sim.reset(1_000_000+game, self.learner_seat, frozenSeats=self.frozen_seats)
+        board_seed = inputs.get('board_seed_start', 1_000_000) + game
+        if board_seed >= 2_000_000:
+            raise ValueError('PPO exhausted its reserved board seed range.')
+        state = self.sim.reset(board_seed, self.learner_seat, frozenSeats=self.frozen_seats)
         return self.advance_frozen(state)
 
     def record_game(self, state):
@@ -390,13 +398,13 @@ class TrainingRun:
         write_json(self.run_dir / 'legacy-import.json', dict(checkpoint_sha256=digest(path), source=str(path),
             note='Imported model/optimizer/RNG; historical CSV evaluation has no model hash and is not certified.'))
 
-    def evaluate(self, seeds, include_imitation=True):
+    def evaluate(self, seeds, include_imitation=True, include_standard=True):
         if (self.run_dir / 'latest.pt').exists() is False:
             raise FileNotFoundError('Save a checkpoint before evaluation')
         trained = copy.deepcopy(self.model.state_dict())
         evaluation = Simulator(self.cfg, self.run_dir)
         rows = []
-        policies = ['standard']
+        policies = ['standard'] if include_standard else []
         if include_imitation or not self.history:
             policies.append('imitation')
         if self.history:
