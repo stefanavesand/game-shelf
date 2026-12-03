@@ -10,9 +10,9 @@
     "random_board": true,
     "friendly_robber": true,
     "max_actions": 2500,
-    "demo_games": 16,
-    "demo_validation_games": 4,
-    "bc_epochs": 12,
+    "demo_games": 64,
+    "demo_validation_games": 12,
+    "bc_epochs": 40,
     "ppo_updates": 4,
     "rollout_steps": 64,
     "ppo_epochs": 4,
@@ -68,10 +68,10 @@
       "training/catan/trainer.py": "b52229503ef1ee5529fdb112132b0cf4b98009bb63ce8f51f72b2e788c24722e"
     },
     "sha256": "2f07487a7f5bc49fccdfee7f356f3ea2fd765256b77e7bbc00a672d367609bf4",
-    "commit": "e2a495a5f653bf7b7f1e3a4a73385f603502e62b"
+    "commit": "c9c5143e01599a2ca33c3d8c7c6485ad0f1a3539"
   },
-  "checkpoint_sha256": "b79948df3f0666ab396f8dd862e102670ca288f179256a4f74f0f39cbcda4931",
-  "run_directory": "training/catan/runs/local-first",
+  "checkpoint_sha256": "86dd17e724b42d2470dbdd74b21e549d72f007df6a48472ff5232495c9595d4a",
+  "run_directory": "training/catan/runs/more-demonstrations",
   "runtime_versions": {
     "python": "3.12.14",
     "architecture": "arm64",
@@ -95,28 +95,28 @@
   "fallback": "Standard: experiments/bots/strategy-on.json",
   "training_summary": {
     "updates": 4,
-    "completed_games": 7,
+    "completed_games": 8,
     "truncations": 0,
     "learned_actions": {
-      "BUILD_ROAD": 30,
       "END_TURN": 166,
-      "BANK_TRADE": 41,
-      "BUILD_SETTLEMENT": 6,
+      "BANK_TRADE": 44,
+      "BUILD_ROAD": 25,
+      "BUILD_SETTLEMENT": 8,
       "BUILD_CITY": 13
     }
   },
   "files": {
     "evaluation.json": {
-      "sha256": "189e35488f6e8fba36d9e0bb3f18c027d3b1297f629f356c16a209a743ef19ea",
-      "bytes": 10476
+      "sha256": "9ffb684703160973a969b3ad5c4c65d1fa1b4c0167a6e010dc23ef534622cd63",
+      "bytes": 11827
     },
     "model.onnx": {
-      "sha256": "a64a4b2f8fdf4bfed20128c52ba52c4250b5c0ca7ad4430a5b2f792f11062dc6",
+      "sha256": "62cd2cbe89515231b746963ee0aaf28c2db5f42d66c833b6c343f316a7a3f40c",
       "bytes": 699726
     },
     "parity-fixtures.json": {
-      "sha256": "374a63d437e2fc24dd8183957e5d59d6459526dc85ef301d7b4ca09da8109186",
-      "bytes": 660032
+      "sha256": "fceb59790a4073e0ee434adafe38b8605d98277d6d13c80e5cb7a130e651d13b",
+      "bytes": 659995
     }
   }
 }
