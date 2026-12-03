@@ -7,7 +7,7 @@
   "config": {
     "feature_schema": "economic-goal-candidates-v2",
     "trade_head": true,
-    "seed": 20261202,
+    "seed": 20261203,
     "player_count": 3,
     "random_board": true,
     "friendly_robber": true,
@@ -65,16 +65,16 @@
       "training/catan/features.js": "5b4d94492c23a8e2b572d55dfb7a80c11c5fdee3f674e540b15138fadde01e85",
       "training/catan/goal-features.js": "838543cdb3437ad34fa111ac59fcbfee78a33bc3d89aa116192c17f9214d6d22",
       "training/catan/model.py": "0086babb24101bf6a4f8515d107285d0e527cdc30a135eb92b0033ffad708a4a",
-      "training/catan/run.py": "4b94d9d8755612f87166a1133335fdaccf49acbeaa701b3f8ed913e0b351b5b7",
+      "training/catan/run.py": "7f42e6395d0aedb9793ae50621580ecd1a289ac5d45ceba9d668975cb2747ea7",
       "training/catan/simulator.py": "83669ebb02d25ed52c9c46ea436414163e37ecc85990cfb04d3aaa253921ac98",
       "training/catan/source.py": "5eff8451e45da23055efbdb91036f84d0446623d9d77a84d90dba1d065bc7b3a",
-      "training/catan/trainer.py": "9450f9fd617f6b7b9053b4257ac074618d3461f51cb434ad29fb507134f26ef7"
+      "training/catan/trainer.py": "ab8bc8b9b511e58c4411dad2d9c3227f9b3d2f7a6c0f0a0b33d7a5d68d063355"
     },
-    "sha256": "2aa032ca6af647ade834fa9d02aed7d98e7bb1a2f1f63862f4926e40c0a26e17",
-    "commit": "b909704f96b8d85d8a1359ee3dbc681665c79edb"
+    "sha256": "87a0521a62349f73d861a0650888e15d26d963040ff823c7146c6acee556dcef",
+    "commit": "fe7a48a1dd690ed0f49923429a1dc2727804419e"
   },
-  "checkpoint_sha256": "677ac865a94af1eedc37a2e43f4c08578ef8007e493581568787017353f1cf72",
-  "run_directory": "training/catan/runs/self-play-low-entropy",
+  "checkpoint_sha256": "017c00931100a1ca5b8bb6450c4e7744220905f206e525f510a4d81c3d27da14",
+  "run_directory": "training/catan/runs/opponent-control/standard-1",
   "runtime_versions": {
     "python": "3.12.14",
     "architecture": "arm64",
@@ -98,54 +98,53 @@
   "fallback": "Standard: experiments/bots/strategy-on.json",
   "training_summary": {
     "updates": 8,
-    "completed_games": 13,
+    "completed_games": 12,
     "truncations": 0,
     "learned_actions": {
-      "BUILD_ROAD": 54,
-      "END_TURN": 265,
-      "BANK_TRADE": 120,
-      "BUILD_SETTLEMENT": 31,
-      "BUILD_CITY": 42
+      "END_TURN": 278,
+      "BANK_TRADE": 113,
+      "BUILD_CITY": 43,
+      "BUILD_ROAD": 47,
+      "BUILD_SETTLEMENT": 31
     },
-    "frozen_opponent_decisions": 400,
+    "frozen_opponent_decisions": 0,
     "games_by_frozen_opponent_count": {
-      "0": 6,
-      "1": 4,
-      "2": 3
+      "0": 12
     },
     "last_update": {
       "update": 8,
-      "loss": 0.06405147537589073,
-      "entropy": 0.27209409326314926,
-      "value_loss": 0.14109799917787313,
-      "approx_kl": 0.003703964716180508,
-      "clip_fraction": 0.0546875,
+      "loss": 0.18648238852620125,
+      "entropy": 0.2589879669249058,
+      "value_loss": 0.38842711597681046,
+      "approx_kl": 0.0011918585531418557,
+      "clip_fraction": 0.01953125,
       "entropy_coef": 0.001,
-      "decisions_per_second": 7.000944507396609,
-      "completed_games": 13,
+      "decisions_per_second": 5.028295636861331,
+      "completed_games": 12,
       "truncations": 0,
-      "kl_from_parent": 0.08584676682949066
+      "kl_from_parent": 0.1951785683631897
     }
   },
   "files": {
     "evaluation.json": {
-      "sha256": "b84c04a2ca3fa37ac1a5c021ac8060f33cfb6e18033e3f2efb8b5228ce00e750",
-      "bytes": 110188
+      "sha256": "73cb505d5aaea27dd35c2486d1e4dc43e0e86ff15a09847e6a6d04da0033418e",
+      "bytes": 44780
     },
     "model.onnx": {
-      "sha256": "840e3154c053a3441cf4a5d642128738cdf5c558d02ece2052e4dcedf668ff50",
+      "sha256": "f3d4ec002f7e0c9d8201ed406293a511708be28ff589a395b57c731775e083c9",
       "bytes": 877663
     },
     "parity-fixtures.json": {
-      "sha256": "05f95085f573c6767556772444309839152001822b329b00461421b35a1c4495",
-      "bytes": 705011
+      "sha256": "fb8027bc5c98d159ce4fddddf4d9e6201432ec829279674d7e03ef353236b66b",
+      "bytes": 704990
     }
   },
   "ppo_inputs": {
     "checkpoint_sha256": "937734c89cc21f6f6e1f59d7fd2e44a91f4c41e0c794c0ae48aca6b435aef5ce",
     "source_sha256": "38376b2524a5f820b3fec015d2e05d99872cab117d7aa0412d889373bf2bc05e",
     "source_commit": "c83bf405dd8379585223c3912bce4f0ca7e07504",
-    "opponent_schedule": "rotate-0-to-all-frozen"
+    "board_seed_start": 1010000,
+    "opponent_schedule": "standard-only"
   },
   "imitation_inputs": {
     "demonstrations_sha256": "4990112756cd79b10b48b6b09fa54d4f4a0670735a9a991ce9b1ff317d3b513e"
