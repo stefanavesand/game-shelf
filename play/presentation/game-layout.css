@@ -45,3 +45,5 @@ body.table-screen{height:var(--viewport-height,100dvh);min-height:0;overflow:hid
 }
 .game-screen .action-buttons button[data-action=build]{grid-column:1;grid-row:1}.game-screen .action-buttons button[data-action=trade]{grid-column:2;grid-row:1}
 .app-header #help{position:relative}.app-header #help::before{content:'';position:absolute;inset:6px;border:1.5px solid #24532c;border-radius:50%;pointer-events:none}
+
+.game-screen .bot-policy-label{font-size:10px;line-height:1;white-space:nowrap}

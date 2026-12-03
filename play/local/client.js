@@ -10,6 +10,12 @@ import {CATAN_ARTIFACT} from '../catan/artifact.js';
 import {digest,clone} from '../relay/protocol.js';
 import {RuleRejection} from '../relay/replica.js';
 import {PlayError,locked} from '../core/errors.js';
+// Older Experimental saves used the learned policy for every bot.
+function experimentalSeats(game){
+ return game.experimentalBot===EXPERIMENTAL_SOLO
+   ?game.experimentalSeats??game.state.snapshot.seats.filter(seat=>seat.kind==='bot').map(seat=>seat.id)
+   :[];
+}
 const module=createCatanModule(CATAN_ARTIFACT.compatibilityId),blank=()=>({schemaVersion:1,local:false,current:null,games:{}});
 export function createLocalStorage({indexedDB=globalThis.indexedDB,owner=()=>null}={}){
  let database;
@@ -28,30 +34,32 @@ export function createLocalClient({planner=createPlannerRunner(),storage=createL
     const view=module.view(game.state,actor);
     let result;
     try{result=await planner.decide(view,game.botMemory?.[actor]||null,game.botPolicy);}catch(error){throw new PlayError('BOT_FAILURE',error.message);}
-    const action=game.experimentalBot===EXPERIMENTAL_SOLO
+    const action=experimentalSeats(game).includes(actor)
       ?await experimentalAction(view,result.action,proposal=>module.apply(game.state,'p1',{actor,action:proposal},{},{coordinatorId:'p1'}))
       :result.action;
     command={actor,action};memories={...game.botMemory,[actor]:result.memory};
    }
    await commit(lib,game,module.apply(game.state,'p1',command,effects(game.state,command), {coordinatorId:'p1'}),memories);}}
- function packet(game){const s=game.state.snapshot;return {ok:true,apiVersion:1,roomId:s.id,you:'p1',status:s.state.game.phase==='ended'?'ended':'playing',revision:s.revision,members:s.seats,view:(v=>({...v,privateThefts:privateThefts(v,game.privateEvents)}))(module.view(game.state,'p1')),local:true,botPolicy:game.botPolicy||null,...(game.experimentalBot?{experimentalBot:game.experimentalBot}:{}),botWorkPending:module.hasBotWork(game.state)};}
+ function packet(game){const s=game.state.snapshot;return {ok:true,apiVersion:1,roomId:s.id,you:'p1',status:s.state.game.phase==='ended'?'ended':'playing',revision:s.revision,members:s.seats,view:(v=>({...v,privateThefts:privateThefts(v,game.privateEvents)}))(module.view(game.state,'p1')),local:true,botPolicy:game.botPolicy||null,...(game.experimentalBot?{experimentalBot:game.experimentalBot,experimentalSeats:experimentalSeats(game)}:{}),botWorkPending:module.hasBotWork(game.state)};}
  return {
   isLocal:()=>local,
   selectOnline:()=>lock(async()=>{const lib=await load();lib.local=false;await storage.save(lib);local=false;}),
   inspect:()=>lock(async()=>{const lib=await load(),g=lib.games[lib.current];if(local&&g)await verify(g);return {state:{schemaVersion:1,roomId:local?lib.current:null,pending:null,persistent:lib.persistent},principalId:'local',packet:local&&g?packet(g):null};}),
   games:(artifact=CATAN_ARTIFACT.compatibilityId)=>lock(async()=>Object.entries((await load()).games).filter(([,g])=>!g.abandoned).map(([roomId,g])=>{
    const snapshot=g.state?.snapshot,seats=Array.isArray(snapshot?.seats)?snapshot.seats:[],compatible=g.artifact===artifact&&supportedPolicy(g.botPolicy);
-   return {roomId,status:snapshot?.state?.game?.phase==='ended'?'ended':'playing',players:seats.map(s=>s.name),mode:'solo',lastPlayedAt:g.lastPlayedAt||0,scenario:compatible?scenarioName(snapshot?.state):null,playerCount:seats.length,botLevel:g.experimentalBot===EXPERIMENTAL_SOLO?'experimental':seats.find(s=>s.kind==='bot')?.level,local:true,compatible};
+   return {roomId,status:snapshot?.state?.game?.phase==='ended'?'ended':'playing',players:seats.map(s=>s.name),mode:'solo',lastPlayedAt:g.lastPlayedAt||0,scenario:compatible?scenarioName(snapshot?.state):null,playerCount:seats.length,botLevel:g.experimentalBot===EXPERIMENTAL_SOLO?(g.experimentalSeats?'mixed':'experimental'):seats.find(s=>s.kind==='bot')?.level,local:true,compatible};
   })),
   resume:(roomId,options={})=>lock(async()=>{const lib=await load(),g=lib.games[roomId];if(!g||g.abandoned)return null;await verify(g);g.lastPlayedAt=now();lib.current=roomId;lib.local=true;await storage.save(lib);local=true;await bots(lib,g,options.botBudget);return packet(g);}),
   refresh:(options={})=>lock(async()=>{const lib=await load(),g=lib.games[lib.current];if(!local||!g)return null;await verify(g);await bots(lib,g,options.botBudget);return packet(g);}),
   execute:(op,args={},options={})=>lock(async()=>{
    const lib=await load();
    if(op==='create'){
-    const experimental=args.botLevel==='experimental';
+    const mixed=args.botLevel==='mixed',experimental=mixed||args.botLevel==='experimental';
     const roomId=id(),config=catanConfig([{id:'p1',name:(args.name||'Player').slice(0,30)}],{solo:true,level:experimental?'standard':args.botLevel||'standard',seed:seed(),diceMode:'host-random-v1',scenario:makeScenario(args.scenario||'classic'),friendlyRobber:args.friendlyRobber??true,playerCount:args.playerCount??3}),state=module.initialize(config,{gameId:roomId});
     try{lib.persistent=globalThis.navigator?.storage?.persist?await navigator.storage.persist():false;}catch{lib.persistent=false;}
-    const g={lastPlayedAt:now(),artifact:CATAN_ARTIFACT.compatibilityId,state,hash:await digest(state),botPolicy:PLANNER_POLICY,botMemory:{},botMemoryHash:await digest({}),...(experimental?{experimentalBot:EXPERIMENTAL_SOLO}:{})};lib.games[roomId]=g;lib.current=roomId;lib.local=true;await storage.save(lib);local=true;await bots(lib,g,options.botBudget);return packet(g);
+    const roster=state.snapshot.seats.filter(seat=>seat.kind==='bot');
+    const experimentalSeat=mixed?roster[config.seed%roster.length].id:null;
+    const g={lastPlayedAt:now(),artifact:CATAN_ARTIFACT.compatibilityId,state,hash:await digest(state),botPolicy:PLANNER_POLICY,botMemory:{},botMemoryHash:await digest({}),...(experimental?{experimentalBot:EXPERIMENTAL_SOLO,...(mixed?{experimentalSeats:[experimentalSeat]}:{})}:{})};lib.games[roomId]=g;lib.current=roomId;lib.local=true;await storage.save(lib);local=true;await bots(lib,g,options.botBudget);return packet(g);
    }
    const g=lib.games[lib.current];if(!g||args.roomId!==lib.current)throw new PlayError('PROTOCOL_ERROR','Choose a saved local game.');await verify(g);
    if(args.expectedRevision!==g.state.snapshot.revision)return {ok:false,apiVersion:1,error:{code:'revision_conflict',message:'The game changed. Review your action again.'}};

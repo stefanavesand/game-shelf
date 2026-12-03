@@ -84,7 +84,36 @@ test('Experimental is offered only for offline Solo and survives offline reload'
   }
 });
 
-test('the packaged Experimental bot completes a Solo game offline and resumes midgame', async ({browser}) => {
+test('mixed Solo saves and displays one Experimental bot alongside Standard bots', async ({browser}) => {
+  const context = await browser.newContext();
+  try {
+    await context.route(/^https:\/\//, route => route.abort());
+    const page = await context.newPage();
+    await page.goto(root + '#home');
+    await page.getByRole('button', {name: 'New game', exact: true}).click();
+    await expect(page.getByLabel('Bot level').locator('option[value=mixed]')).toHaveCount(0);
+    await page.getByLabel('Play mode').selectOption('solo');
+    await page.getByLabel('Game size').selectOption('4');
+    await page.getByLabel('Bot level').selectOption('mixed');
+    await page.getByRole('button', {name: 'Start solo game', exact: true}).click();
+    const roster = page.locator('.game-screen .players');
+    await expect(roster.getByText('Experimental', {exact: true})).toHaveCount(1);
+    await expect(roster.getByText('Standard', {exact: true})).toHaveCount(2);
+    const inspect = () => page.evaluate(async () => (await (await import('./session.js')).client.inspect()).packet);
+    const before = await inspect();
+    expect(before.experimentalSeats).toHaveLength(1);
+    expect(before.members.filter(member => member.kind === 'bot')).toHaveLength(3);
+    await page.reload();
+    await expect(roster.getByText('Experimental', {exact: true})).toHaveCount(1);
+    const after = await inspect();
+    expect(after.roomId).toBe(before.roomId);
+    expect(after.experimentalSeats).toEqual(before.experimentalSeats);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a mixed Solo game completes offline with the saved bot assignment', async ({browser}) => {
   test.setTimeout(120000);
   const context = await browser.newContext();
   try {
@@ -109,7 +138,8 @@ test('the packaged Experimental bot completes a Solo game offline and resumes mi
         }
       };
       let client = createLocalClient(options);
-      let packet = await client.execute('create', {name: 'Human', botLevel: 'experimental'});
+      let packet = await client.execute('create', {name: 'Human', botLevel: 'mixed'});
+      const experimentalSeats = packet.experimentalSeats;
       let resumed = false;
       for (let step = 0; step < 1000 && packet.status !== 'ended'; step++) {
         if (packet.view.choices.length) {
@@ -125,7 +155,7 @@ test('the packaged Experimental bot completes a Solo game offline and resumes mi
         if (!resumed && packet.revision > 50) {
           client = createLocalClient(options);
           packet = await client.resume(packet.roomId, {botBudget: 0});
-          resumed = packet.experimentalBot === 'experimental-solo-v1';
+          resumed = experimentalSeats.length === 1 && packet.experimentalSeats.join() === experimentalSeats.join();
         }
       }
       const modelFetches = performance.getEntriesByType('resource').filter(entry => entry.name.endsWith('/solo-v1.bin')).length;
