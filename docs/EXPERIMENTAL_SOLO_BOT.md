@@ -25,3 +25,16 @@ The comparison places one learned policy against two Standard bots and rotates t
 | 100 demonstrations, one PPO update | 3000200–3000211 | 0/36, 4.83 | 1/36, 4.67 | 12/36, 7.78 |
 
 All games completed. The two rows use separate board cohorts. The 100-demonstration PPO model built 114 roads and 27 settlements in its tracked seats. Standard built 138 roads and 76 settlements in the corresponding control seats. On 377 shared validation decisions with multiple candidates, the two PPO models matched Standard 172 and 170 times respectively. Better road-choice accuracy in the second run came with fewer correct end-turn decisions. Next, test features for whether a road opens a legal settlement site and whether a bank trade moves the hand closer to a build. Evaluate on fresh boards and keep the shipped policy pinned while the gap remains.
+
+### Goal-conditioned scorer comparison
+
+The v2 encoder gives the candidate scorer the Standard planner's selected goal and goal-relative action features. The two v2 networks and the v1 imitation control used the same 2,147 training positions, 385 validation positions and 40 imitation epochs at width 128. No PPO was used for this comparison. The trade head adds a score adjustment only for bank trades, with all candidates sharing the same ranking.
+
+| Policy | Exact matches on validation decisions with multiple choices | Wins and mean VP on 12 held-out boards |
+|---|---:|---:|
+| V1 imitation | 95/230 | 3/36, 4.92 |
+| V2 single scorer | 203/230 | 7/36, 7.42 |
+| V2 scorer with trade head | 207/230 | 8/36, 7.39 |
+| Standard | Reference | 12/36, 7.72 |
+
+The comparison used seeds 3000700–3000711. On a separate confirmation cohort using seeds 3000800–3000823, the trade-head model won 18/72 and averaged 7.26 VP. The Standard control won 24/72 and averaged 7.50 VP. All evaluation games completed. Goal features substantially improved imitation and mean game score. The comparison showed a small difference between the two scorer architectures and the confirmation run still favors Standard on wins. This remains a training candidate. The published PWA uses the pinned Solo v1 weights.
