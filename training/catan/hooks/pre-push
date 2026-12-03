@@ -1,0 +1,9 @@
+#!/bin/sh
+# Game Shelf experimental model guard. Installed explicitly, never overwrites other hooks.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+if [ -x .venv/bin/python ]; then
+  .venv/bin/python -m training.catan.run check-model --committed --if-present
+else
+  python3 -m training.catan.run check-model --committed --if-present
+fi

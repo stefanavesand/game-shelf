@@ -25,3 +25,7 @@ Never commit credentials, tokens, private game snapshots or environment files. K
 ## Owner delivery decisions (2026-11-03)
 
 The owner authorizes merging finished PRs when appropriate checks pass and completing gated deployment without asking again. There are no current players or valuable pilot games; old-game/save migration is not a requirement. Keep secrets safe and follow actual source provenance. The current usage budget is tight: prioritize a playable Catan entrypoint and the resource-row trading UI; avoid unrelated refactors and repeated broad test runs. The owner requested All-recipient offers and a persistent trade editor on 2026-11-05; see docs/TRADING.md. Bank batches remain a separate follow-up.
+
+## Local reinforcement-learning lab
+
+For model experiments read [training/catan/AGENTS.md](training/catan/AGENTS.md) and its README. Use shared modules/CLI rather than copying chat/notebook code. Completed local training must export/verify and commit the actual ONNX candidate bundle with exact source/checkpoint/evaluation metadata before push. Never fabricate missing weights or promote an experimental model into the app as a side effect. Training data/checkpoints stay ignored; models/candidate artifacts are tracked.

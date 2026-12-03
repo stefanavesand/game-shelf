@@ -1,0 +1,23 @@
+{
+  "seed": 20261202,
+  "player_count": 3,
+  "random_board": true,
+  "friendly_robber": true,
+  "max_actions": 2500,
+  "demo_games": 4,
+  "demo_validation_games": 1,
+  "bc_epochs": 5,
+  "ppo_updates": 4,
+  "rollout_steps": 64,
+  "ppo_epochs": 4,
+  "minibatch": 32,
+  "hidden": 128,
+  "lr": 0.0003,
+  "gamma": 0.995,
+  "gae_lambda": 0.95,
+  "clip": 0.2,
+  "value_coef": 0.5,
+  "entropy_start": 0.02,
+  "entropy_end": 0.005,
+  "max_grad_norm": 0.5
+}

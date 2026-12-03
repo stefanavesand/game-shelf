@@ -1,0 +1,115 @@
+# Local Catan model training
+
+This is the repository version of the owner's first Jupyter experiment: real rules → Standard demonstrations → imitation → PPO → held-out evaluation → ONNX export. The notebook and CLI share Python modules; do not copy code between chat cells.
+
+The original smoke experiment ran successfully on the owner's M4 Mac: 127 training decisions, 40 imitation-validation decisions, four PPO updates and eight completed training games without truncations. In the tiny held-out cohort, imitation/PPO won 0/6 games each (mean scores 2.67/3.0), versus Standard 2/6 and 8.0. **This is experimental tooling, not a stronger or promoted bot.** The recommended next step is more demonstrations and diagnostics before longer PPO runs.
+
+## Setup on your Mac
+
+From the repository root, with native Apple Silicon Python 3.12 (3.11 also supported) and Node.js 22+:
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r training/catan/requirements.txt
+python -m training.catan.run install-hook
+```
+
+The optional hook refuses a push of a missing, stale or uncommitted model when local training checkpoints exist. It does not create commits, train, export or modify another hook. Existing hooks are preserved; to chain manually, add this command to your own hook from the repository root:
+
+```sh
+.venv/bin/python -m training.catan.run check-model --committed --if-present
+```
+
+The check itself needs only standard-library Python. Use `check-model --runtime` for ONNX execution parity after a pull; that requires the installed dependencies.
+
+## Use local Codex
+
+Start Codex in this checkout and ask it to work on `training/catan/`. The scoped [AGENTS.md](AGENTS.md) defines the experiment, commands, source/privacy constraints, evaluation and model handoff. Keep training/encoder/rule changes committed before a long run or publishing: the exported model references their exact hashes.
+
+Local Codex should run experiments, inspect metrics, export and commit the candidate without copying notebook cells from chat. It must report weak results honestly and must not integrate/promote a model into the app as a side effect.
+
+## CLI: initial smoke run
+
+```sh
+python -m training.catan.run train --config training/catan/smoke.json --run-dir training/catan/runs/smoke
+python -m training.catan.run evaluate --run-dir training/catan/runs/smoke --seed-count 2
+```
+
+`train`, `resume`, `import-legacy` and `evaluate` automatically export a **real** ONNX candidate and verify desktop ONNX Runtime parity. Missing export dependencies are detected before training. An export failure is an error; a checkpoint alone is not a successful handoff. Interrupted training retains the latest completed update; export/publish it explicitly before pushing.
+
+`local.json` is a proposed larger starting configuration (100 demonstration games, 20 validation games, 25 imitation epochs, 100 × 128 PPO decisions), not a calibrated optimum:
+
+```sh
+python -m training.catan.run train --config training/catan/local.json --run-dir training/catan/runs/local
+python -m training.catan.run resume --run-dir training/catan/runs/local --updates 20
+python -m training.catan.run evaluate --run-dir training/catan/runs/local --seed-count 20
+```
+
+CPU is the default for this small network. `--device mps` uses Apple Metal when available. It does not accelerate the Node simulator. At the owner's observed ~5 learned decisions/second, 10,000 decisions alone take about 33 minutes, plus demonstrations/evaluation/export. Profile before scaling up. Actual throughput varies with reached positions.
+
+## Keep the weights already trained with the standalone notebook
+
+Only load your own trusted `.pt` files: `torch.load(..., weights_only=False)` uses pickle. The exact original notebook's schema/hash, upstream rule/policy bytes, feature contract and dimensions are checked before migration:
+
+```sh
+python -m training.catan.run import-legacy --checkpoint /path/to/game-shelf-rl-output/latest.pt --run-dir training/catan/runs/imported
+python -m training.catan.run evaluate --run-dir training/catan/runs/imported --seed-count 2
+```
+
+The importer keeps model, optimizer and RNG state, starts a new game and exports ONNX. Historical CSVs have no checkpoint hash, so they are not certified as evaluation of the new artifact; run evaluation again. Different notebook versions or changed rules/features require an explicit migration. Checkpoints are not uploaded automatically from your Mac.
+
+## Jupyter
+
+```sh
+python -m jupyter lab training/catan/train.ipynb
+```
+
+Run cells in order. Change the mode to `resume` or `legacy` to reuse a checkpoint; choose another run directory for a fresh experiment. The notebook calls the same modules and automatically exports at the end. Interruptions require recreating the simulator/loading the last checkpoint. A resume is not exact in-flight game replay.
+
+## Publish the model back to GitHub
+
+```sh
+python -m training.catan.run publish --run-dir training/catan/runs/local --push
+```
+
+This command:
+
+1. Loads the latest checkpoint and checks source/settings compatibility.
+2. Exports `models/candidate/model.onnx`, with dynamic batch/candidate dimensions.
+3. Checks ONNX structure and PyTorch/ONNX Runtime agreement on real synthetic projected observations, including a padded batch.
+4. Writes a manifest, exact-model evaluation (or explicit `not_evaluated_for_this_checkpoint`) and parity fixtures.
+5. Confirms referenced training/rule/encoder sources are already committed.
+6. Stages and commits **only the four model bundle files**, preserving unrelated staged work.
+7. Checks the committed bundle, then pushes the current branch to `origin` if `--push` was given.
+
+Without `--push`, it stops after committing. Ordinary `git push` does not send uncommitted files; the optional hook catches that mistake. No Git LFS is needed for the small network; exports larger than 20 MiB are rejected for review. Training checkpoints, data, logs and notebook outputs are ignored. ONNX/manifest/metrics/fixtures are intentionally **not ignored** and travel as normal Git files.
+
+After a pull, validate the actual committed handoff:
+
+```sh
+python -m training.catan.run check-model --committed --runtime
+```
+
+No `.onnx` is fabricated in this initial tooling commit. The first local `publish` supplies actual trained weights. Missing artifacts are not described as an exported model.
+
+## Model contract and app integration
+
+- The browser-safe [features.js](features.js) defines `economic-candidates-v1`: 945 observation values and 153 features per candidate, fixed board slots, relative player ownership and masked padding.
+- Standard handles non-economic actions first. The model ranks legal roads/settlements/cities/best-rate bank trades/end-turn when Standard proposes an economic action. Its exact validated multi-card proposal is also included. This gate must be retained for parity.
+- Only `catanView` observations enter policies. No opponent card types, deck order, RNG state or hidden future simulations enter model inputs.
+- Rewards are win +1/loss −1; capped games bootstrap, are labeled separately and are not losses.
+- Opponents are fixed Standard, not a historical-model self-play league yet.
+- Manifest: source hashes/commit, config/dimensions, checkpoint hash, runtime versions, action counts, parity backend/tolerances, evaluation status and `experimental_not_promoted`.
+- Parity fixtures include synthetic authorized views, candidates, features and expected logits/value for later browser encoder/inference tests.
+- Browser inputs: float32 `observation [B,945]`, float32 `candidates [B,C,153]`, bool `mask [B,C]`; outputs `logits [B,C]`, `value [B]`. Choose the highest valid logit for greedy evaluation.
+- This folder/models are outside the PWA packaging allowlist. No weights load in the app until a separately tested integration, versioned contract, Standard fallback and physical Safari/browser checks are implemented.
+
+## Tests and verification limits
+
+```sh
+python -m unittest discover -s training/catan/tests -v
+```
+
+Standard-library/Node tests cover real IPC, privacy, exact legacy feature/candidate parity, cutoff labeling, invalid action handling, configuration and source/export integrity. Optional PyTorch tests cover masked model gradients and GAE when the dependencies are installed. The authoring Cloud environment lacks PyTorch/ONNX packages, so the refactored training/export/checkpoint path must pass the smoke run on the Mac; the earlier standalone notebook's training was exercised by the owner. Do not equate static checks with executed training or stronger play.

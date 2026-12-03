@@ -49,3 +49,7 @@ The existing installed PWA remains at https://stefanavesand.github.io/OpenCatan/
 ## Language and rights
 
 All application and repository content is English. Product-owner conversation may be Swedish. Code/asset rights are reviewed per component before migration; no blanket project license has been chosen. Included third-party notices preserve the earlier prototype's recorded attribution and do not imply that its engine has been migrated.
+
+## Local bot model training
+
+The [Catan reinforcement-learning lab](training/catan/README.md) includes a shared CLI/notebook, local Codex instructions, real-engine simulation, imitation/PPO, evaluation and verified ONNX handoff. Start with [training/catan/AGENTS.md](training/catan/AGENTS.md). Local `publish --push` commits actual model artifacts for later app integration; training does not change the active app bot.

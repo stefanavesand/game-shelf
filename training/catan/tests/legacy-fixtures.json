@@ -1,0 +1,38 @@
+[
+  {
+    "options": {
+      "seed": 42,
+      "seat": 0,
+      "playerCount": 3
+    },
+    "step": 0,
+    "sha256": "f4e60a9ed5e09eb24aa772b2379815608921ec2142a383392fc8f0ac1472e1a2"
+  },
+  {
+    "options": {
+      "seed": 42,
+      "seat": 0,
+      "playerCount": 3
+    },
+    "step": 1,
+    "sha256": "27c1bbf018a5a641b34524fa53f45169d412a0b165f04f8ce0b1960da2dcf160"
+  },
+  {
+    "options": {
+      "seed": 37,
+      "seat": 3,
+      "playerCount": 4
+    },
+    "step": 0,
+    "sha256": "cf54b9bd4b5ff0596db4a946aaff6f2b950ec53b8395a814275c1aabdd8bf0e3"
+  },
+  {
+    "options": {
+      "seed": 37,
+      "seat": 3,
+      "playerCount": 4
+    },
+    "step": 1,
+    "sha256": "8ff6d9cb185dd0dac450b1b41b1e8caa6df3f20a4617bf7bf1fcea180dc13212"
+  }
+]

@@ -28,3 +28,11 @@ play/bots/previous-profile.js
 
 play/bots/easy-profile.js
 play/bots/hard-profile.js
+
+# Local Python/RL work; exported ONNX candidate bundles are intentionally tracked.
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+training/catan/runs/
+training/catan/models/.export-*/

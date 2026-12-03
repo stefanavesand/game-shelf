@@ -1,0 +1,326 @@
+"""Local imitation/PPO experiment; CLI and notebook use this one implementation."""
+import copy
+import json
+import os
+from pathlib import Path
+import random
+import time
+from collections import Counter
+
+import numpy as np
+import torch
+from torch import nn
+from torch.distributions import Categorical
+from tqdm.auto import tqdm, trange
+
+from .config import configuration
+from .model import CandidatePolicy, pack
+from .simulator import Simulator
+from .source import HERE, digest, source_identity, write_json
+
+
+class TrainingRun:
+    def __init__(self, run_dir, cfg=None, device='cpu'):
+        self.cfg = configuration(cfg)
+        self.run_dir = Path(run_dir).resolve()
+        self.run_dir.mkdir(parents=True, exist_ok=True)
+        self.source = source_identity()
+        if device == 'mps' and not torch.backends.mps.is_available():
+            raise RuntimeError('MPS unavailable; use --device cpu')
+        self.device = torch.device(device)
+        torch.set_num_threads(min(4, os.cpu_count() or 1))
+        random.seed(self.cfg['seed'])
+        torch.manual_seed(self.cfg['seed'])
+        self.rng = np.random.default_rng(self.cfg['seed'])
+        self.sim = Simulator(self.cfg, self.run_dir)
+        try:
+            sample = self.sim.reset(101)
+            if sample['done']:
+                raise RuntimeError('No initial economic decision')
+            if not all(self.sim.call(op='privacy').values()):
+                raise RuntimeError('Observation privacy check failed')
+            self.obs_dim = len(sample['obs'])
+            self.action_dim = len(sample['features'][0])
+            self.model = CandidatePolicy(self.obs_dim, self.action_dim, self.cfg['hidden']).to(self.device)
+            self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.cfg['lr'])
+            self.bc_model_state = copy.deepcopy(self.model.state_dict())
+            self.training_game = 0
+            self.state = None
+            self.history, self.bc_history, self.completed_games = [], [], []
+            self.action_counts = Counter()
+        except BaseException:
+            self.sim.close()
+            raise
+
+    def close(self):
+        self.sim.close()
+
+    def batch(self, states):
+        return pack(states, self.action_dim, self.device)
+
+    @torch.no_grad()
+    def choose(self, state, greedy=False):
+        logits, values = self.model(*self.batch([state]))
+        probabilities = torch.softmax(logits[0], -1).cpu().numpy().astype(np.float64)
+        probabilities /= probabilities.sum()
+        index = int(probabilities.argmax()) if greedy else int(self.rng.choice(len(probabilities), p=probabilities))
+        return index, float(torch.log_softmax(logits[0], -1)[index].cpu()), float(values[0].cpu())
+
+    @torch.no_grad()
+    def value_of(self, state):
+        if state['terminated']:
+            return 0.0
+        obs = state['bootstrapObs'] if state['truncated'] else state['obs']
+        return float(self.model.value(torch.tensor([obs], dtype=torch.float32, device=self.device))[0].cpu())
+
+    def demonstrations(self, count, seed_start):
+        rows = []
+        for game in tqdm(range(count), desc='Standard demonstrations'):
+            state = self.sim.reset(seed_start+game, game % self.cfg['player_count'])
+            game_rows = []
+            while not state['done']:
+                game_rows.append({k: state[k] for k in ('obs', 'features', 'teacher', 'actions')})
+                state = self.sim.step(state['teacher'])
+            if state['truncated']:
+                raise RuntimeError(f'Demonstration {seed_start+game} hit the action cap')
+            rows.extend(game_rows)
+        return rows
+
+    @torch.no_grad()
+    def imitation_metrics(self, rows):
+        correct = total = nontrivial_correct = nontrivial_total = 0
+        for start in range(0, len(rows), self.cfg['minibatch']):
+            batch = rows[start:start+self.cfg['minibatch']]
+            logits, _ = self.model(*self.batch(batch))
+            labels = torch.tensor([r['teacher'] for r in batch], device=self.device)
+            match = (logits.argmax(-1) == labels).cpu().numpy()
+            difficult = np.asarray([len(r['features']) > 1 for r in batch])
+            correct += int(match.sum())
+            total += len(batch)
+            nontrivial_correct += int(match[difficult].sum())
+            nontrivial_total += int(difficult.sum())
+        return dict(accuracy=correct/max(1, total), decisions=total,
+                    nontrivial_accuracy=nontrivial_correct/max(1, nontrivial_total),
+                    nontrivial_decisions=nontrivial_total)
+
+    def imitate(self):
+        if (self.run_dir / 'latest.pt').exists():
+            raise FileExistsError('Run already has a checkpoint; resume it or choose a new run directory')
+        data = self.demonstrations(self.cfg['demo_games'], 10_000)
+        validation = self.demonstrations(self.cfg['demo_validation_games'], 20_000)
+        if not data or not validation:
+            raise RuntimeError('No demonstration decisions')
+        torch.save(dict(source=self.source, training=data, validation=validation), self.run_dir / 'demonstrations.pt')
+        for epoch in trange(self.cfg['bc_epochs'], desc='Imitation learning'):
+            losses = []
+            order = self.rng.permutation(len(data))
+            for start in range(0, len(order), self.cfg['minibatch']):
+                batch = [data[int(i)] for i in order[start:start+self.cfg['minibatch']]]
+                logits, _ = self.model(*self.batch(batch))
+                labels = torch.tensor([r['teacher'] for r in batch], device=self.device)
+                loss = nn.functional.cross_entropy(logits, labels)
+                self.optimizer.zero_grad(set_to_none=True)
+                loss.backward()
+                nn.utils.clip_grad_norm_(self.model.parameters(), self.cfg['max_grad_norm'])
+                self.optimizer.step()
+                losses.append(float(loss.detach().cpu()))
+            train, val = self.imitation_metrics(data), self.imitation_metrics(validation)
+            self.bc_history.append(dict(epoch=epoch+1, loss=float(np.mean(losses)),
+                train_accuracy=train['accuracy'], validation_accuracy=val['accuracy'],
+                train_nontrivial_accuracy=train['nontrivial_accuracy'],
+                validation_nontrivial_accuracy=val['nontrivial_accuracy'],
+                train_nontrivial_decisions=train['nontrivial_decisions'],
+                validation_nontrivial_decisions=val['nontrivial_decisions']))
+        self.bc_model_state = copy.deepcopy(self.model.state_dict())
+        self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.cfg['lr'])
+        self.save('imitation.pt')
+        self.save()
+        write_json(self.run_dir / 'imitation-metrics.json', self.bc_history)
+        return self.bc_history
+
+    def next_game(self):
+        game = self.training_game
+        self.training_game += 1
+        return self.sim.reset(1_000_000+game, game % self.cfg['player_count'])
+
+    def record_game(self, state):
+        self.completed_games.append({k: state[k] for k in ('reward', 'terminated', 'truncated', 'score', 'steps')})
+
+    def train(self, updates=None):
+        cfg = self.cfg
+        for _ in trange(cfg['ppo_updates'] if updates is None else updates, desc='PPO updates'):
+            started = time.perf_counter()
+            if self.state is None:
+                self.state = self.next_game()
+            transitions = []
+            for step in range(cfg['rollout_steps']):
+                while self.state['done']:
+                    self.record_game(self.state)
+                    self.state = self.next_game()
+                index, logp, value = self.choose(self.state)
+                self.action_counts[self.state['actions'][index]['type']] += 1
+                nxt = self.sim.step(index)
+                transitions.append(dict(obs=self.state['obs'], features=self.state['features'],
+                    action=index, old_logp=logp, value=value, reward=nxt['reward'],
+                    next_value=self.value_of(nxt), done=nxt['done']))
+                self.state = nxt
+                if nxt['done']:
+                    self.record_game(nxt)
+                    self.state = None
+                    if step+1 < cfg['rollout_steps']:
+                        self.state = self.next_game()
+            advantages = advantages_for(transitions, cfg['gamma'], cfg['gae_lambda'])
+            returns = advantages + np.asarray([r['value'] for r in transitions], dtype=np.float32)
+            advantages = (advantages-advantages.mean())/(advantages.std()+1e-8)
+            progress = min(1.0, len(self.history)/max(1, cfg['ppo_updates']-1))
+            entropy_coef = cfg['entropy_start']+progress*(cfg['entropy_end']-cfg['entropy_start'])
+            metrics = []
+            for epoch in range(cfg['ppo_epochs']):
+                order = self.rng.permutation(len(transitions))
+                for start in range(0, len(order), cfg['minibatch']):
+                    ix = order[start:start+cfg['minibatch']]
+                    batch = [transitions[int(i)] for i in ix]
+                    logits, values = self.model(*self.batch(batch))
+                    distribution = Categorical(logits=logits)
+                    actions = torch.tensor([r['action'] for r in batch], device=self.device)
+                    old_logp = torch.tensor([r['old_logp'] for r in batch], device=self.device)
+                    adv = torch.as_tensor(advantages[ix], device=self.device)
+                    targets = torch.as_tensor(returns[ix], device=self.device)
+                    logp = distribution.log_prob(actions)
+                    ratio = (logp-old_logp).exp()
+                    policy_loss = -torch.minimum(ratio*adv, ratio.clamp(1-cfg['clip'], 1+cfg['clip'])*adv).mean()
+                    value_loss = nn.functional.mse_loss(values, targets)
+                    entropy = distribution.entropy().mean()
+                    loss = policy_loss+cfg['value_coef']*value_loss-entropy_coef*entropy
+                    if not torch.isfinite(loss):
+                        raise RuntimeError('Non-finite PPO loss')
+                    self.optimizer.zero_grad(set_to_none=True)
+                    loss.backward()
+                    nn.utils.clip_grad_norm_(self.model.parameters(), cfg['max_grad_norm'])
+                    self.optimizer.step()
+                    with torch.no_grad():
+                        kl = ((ratio-1)-(logp-old_logp)).mean()
+                        clipped = ((ratio-1).abs() > cfg['clip']).float().mean()
+                    metrics.append([float(x.detach().cpu()) for x in (loss, entropy, value_loss, kl, clipped)])
+            elapsed = time.perf_counter()-started
+            mean = np.mean(metrics, axis=0)
+            self.history.append(dict(update=len(self.history)+1, loss=mean[0], entropy=mean[1],
+                value_loss=mean[2], approx_kl=mean[3], clip_fraction=mean[4], entropy_coef=entropy_coef,
+                decisions_per_second=len(transitions)/elapsed, completed_games=len(self.completed_games),
+                truncations=sum(g['truncated'] for g in self.completed_games)))
+            self.save()
+            write_json(self.run_dir / 'training-metrics.json', self.history)
+        return self.history
+
+    def save(self, name='latest.pt'):
+        if self.source['sha256'] != source_identity()['sha256']:
+            raise RuntimeError('Training sources changed during run; checkpoint not relabeled')
+        payload = dict(schema_version=2, config=self.cfg, source=self.source,
+            obs_dim=self.obs_dim, action_dim=self.action_dim, model=self.model.state_dict(),
+            optimizer=self.optimizer.state_dict(), bc_model_state=self.bc_model_state,
+            history=self.history, bc_history=self.bc_history, completed_games=self.completed_games,
+            training_game=self.training_game, action_counts=dict(self.action_counts),
+            numpy_rng=self.rng.bit_generator.state, torch_rng=torch.get_rng_state(), python_rng=random.getstate())
+        temp = self.run_dir / (name+'.tmp')
+        torch.save(payload, temp)
+        temp.replace(self.run_dir / name)
+        write_json(self.run_dir / 'run.json', dict(config=self.cfg, source=self.source,
+            obs_dim=self.obs_dim, action_dim=self.action_dim, checkpoint=name,
+            training_updates=len(self.history), runtime_versions=runtime_versions()))
+
+    def load(self, path=None):
+        # Only trusted local checkpoints: pickle can execute arbitrary Python.
+        data = torch.load(path or self.run_dir / 'latest.pt', map_location='cpu', weights_only=False)
+        if data.get('schema_version') != 2 or data['source']['sha256'] != self.source['sha256']:
+            raise ValueError('Checkpoint source mismatch; use explicit import-legacy for the original notebook')
+        if data['config'] != self.cfg or data['obs_dim'] != self.obs_dim or data['action_dim'] != self.action_dim:
+            raise ValueError('Checkpoint settings/shape mismatch')
+        self._restore(data)
+        return self
+
+    def _restore(self, data):
+        self.model.load_state_dict(data['model'])
+        self.optimizer.load_state_dict(data['optimizer'])
+        self.bc_model_state = data['bc_model_state']
+        self.history = data['history']
+        self.bc_history = data.get('bc_history', [])
+        self.completed_games = data['completed_games']
+        self.training_game = data['training_game']
+        self.action_counts = Counter(data.get('action_counts', {}))
+        self.rng.bit_generator.state = data['numpy_rng']
+        torch.set_rng_state(data['torch_rng'])
+        random.setstate(data['python_rng'])
+        self.state = None  # Resume from a new game, not a fictional saved trajectory.
+
+    def import_legacy(self, path):
+        data = torch.load(path, map_location='cpu', weights_only=False)
+        legacy = json.loads((HERE / 'legacy-v1.json').read_text())
+        if data.get('schema_version') != 1 or data.get('source_sha256') != legacy['notebook_source_sha256']:
+            raise ValueError('Not the verified original notebook checkpoint format')
+        for relative, expected in legacy['upstream_sha256'].items():
+            from .source import ROOT
+            if digest(ROOT / relative) != expected:
+                raise ValueError('Legacy rules/policy changed: '+relative)
+        if digest(HERE / 'features.js') != legacy['feature_file_sha256'] or digest(HERE / 'bridge.mjs') != legacy['bridge_file_sha256']:
+            raise ValueError('Legacy adapter/feature contract changed; explicit migration required')
+        if data['config'] != self.cfg or data['obs_dim'] != 945 or data['action_dim'] != 153:
+            raise ValueError('Legacy config/shape mismatch')
+        self._restore(data)
+        current = copy.deepcopy(self.model.state_dict())
+        self.model.load_state_dict(self.bc_model_state)
+        self.save('imitation.pt')
+        self.model.load_state_dict(current)
+        self.save()
+        write_json(self.run_dir / 'legacy-import.json', dict(checkpoint_sha256=digest(path), source=str(path),
+            note='Imported model/optimizer/RNG; historical CSV evaluation has no model hash and is not certified.'))
+
+    def evaluate(self, seeds, include_imitation=True):
+        if (self.run_dir / 'latest.pt').exists() is False:
+            raise FileNotFoundError('Save a checkpoint before evaluation')
+        trained = copy.deepcopy(self.model.state_dict())
+        evaluation = Simulator(self.cfg, self.run_dir)
+        rows = []
+        policies = ['standard', 'imitation', 'ppo'] if include_imitation else ['standard', 'ppo']
+        try:
+            for seed in tqdm(seeds, desc='Held-out seed blocks'):
+                for seat in range(self.cfg['player_count']):
+                    for policy in policies:
+                        if policy != 'standard':
+                            self.model.load_state_dict(self.bc_model_state if policy == 'imitation' else trained)
+                        state = evaluation.reset(seed, seat)
+                        counts = Counter()
+                        while not state['done']:
+                            index = state['teacher'] if policy == 'standard' else self.choose(state, greedy=True)[0]
+                            counts[state['actions'][index]['type']] += 1
+                            state = evaluation.step(index)
+                        rows.append(dict(seed=int(seed), seat=seat, policy=policy,
+                            terminated=state['terminated'], truncated=state['truncated'],
+                            win=int(state['reward']==1), score=state['score'], steps=state['steps'],
+                            actions=dict(counts)))
+        finally:
+            self.model.load_state_dict(trained)
+            evaluation.close()
+        report = dict(schema_version=1, checkpoint_sha256=digest(self.run_dir / 'latest.pt'),
+            source_sha256=self.source['sha256'], seed_blocks=len(list(seeds)),
+            status='evaluated', promotion_status='experimental_not_promoted', rows=rows)
+        write_json(self.run_dir / 'evaluation.json', report)
+        return report
+
+
+def advantages_for(rows, gamma, gae_lambda):
+    advantages = np.zeros(len(rows), dtype=np.float32)
+    carry = 0.0
+    for i in reversed(range(len(rows))):
+        row = rows[i]
+        delta = row['reward']+gamma*row['next_value']-row['value']
+        carry = delta+gamma*gae_lambda*(not row['done'])*carry
+        advantages[i] = carry
+    return advantages
+
+
+def runtime_versions():
+    import platform
+    import subprocess
+    return dict(python=platform.python_version(), architecture=platform.machine(),
+        torch=str(torch.__version__), numpy=np.__version__,
+        node=subprocess.check_output(['node', '--version'], text=True).strip())
