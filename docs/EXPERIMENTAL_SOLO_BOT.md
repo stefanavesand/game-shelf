@@ -38,3 +38,16 @@ The v2 encoder gives the candidate scorer the Standard planner's selected goal a
 | Standard | Reference | 12/36, 7.72 |
 
 The comparison used seeds 3000700–3000711. On a separate confirmation cohort using seeds 3000800–3000823, the trade-head model won 18/72 and averaged 7.26 VP. The Standard control won 24/72 and averaged 7.50 VP. All evaluation games completed. Goal features substantially improved imitation and mean game score. The comparison showed a small difference between the two scorer architectures and the confirmation run still favors Standard on wins. This remains a training candidate. The published PWA uses the pinned Solo v1 weights.
+
+### Frozen-opponent PPO comparison
+
+Two runs started from the same goal-conditioned imitation checkpoint and used eight PPO updates of 64 learner decisions on the Mac CPU. Both rotated the learner through all three seats and scheduled zero, one or two frozen opponents, with Standard filling the remaining opposing seats. Each completed 13 training games with zero truncations. The entropy bonus was the only configured difference.
+
+| Policy | Wins and mean VP on 12 comparison boards | Wins and mean VP on 24 confirmation boards |
+|---|---:|---:|
+| Imitation parent | 10/36, 7.83 | 16/72, 7.13 |
+| PPO with bonus 0.020 → 0.005 | 9/36, 7.50 | — |
+| PPO with bonus 0.005 → 0.001 | 12/36, 8.06 | 17/72, 7.35 |
+| Standard | 12/36, 7.78 | 24/72, 7.57 |
+
+The low-bonus policy stayed closer to the imitation parent on 230 common validation decisions with multiple choices. Mean KL from the parent was 0.066 versus 0.194 with the reference bonus. Its realized entropy was higher on those positions. Confirmation used disjoint seeds and still favored Standard on wins. This comparison varies the entropy bonus under one fixed opponent schedule. It does not isolate the effect of self-play versus training solely against Standard.
