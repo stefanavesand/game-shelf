@@ -14,3 +14,14 @@ git show 87b59e3:training/catan/models/candidate/model.onnx > /tmp/experimental-
 ```
 
 The packaged browser tests use the pinned run's parity fixtures and cover offline availability, fallback, save and resume. The package and public hash checks also cover the weight asset. Physical-device behavior and latency remain part of BOT-14. The training sample and strength comparison remain part of BOT-VALIDATION-01. See the [migration backlog](MIGRATION_MVP_TODO.md).
+
+## Standard comparison
+
+The comparison places one learned policy against two Standard bots and rotates the learned policy through all three seats on each Random Island board with Friendly robber enabled. The all-Standard control tracks the corresponding seat on the same board seed. Treat each board as one independent unit when estimating uncertainty across the seat rotations.
+
+| Training run | Held-out board seeds | Imitation wins and mean VP | PPO wins and mean VP | Standard wins and mean VP |
+|---|---|---|---|---|
+| 64 demonstrations, four PPO updates | 3000100–3000111 | 0/36, 4.28 | 0/36, 4.06 | 12/36, 7.78 |
+| 100 demonstrations, one PPO update | 3000200–3000211 | 0/36, 4.83 | 1/36, 4.67 | 12/36, 7.78 |
+
+All games completed. The two rows use separate board cohorts. The 100-demonstration PPO model built 114 roads and 27 settlements in its tracked seats. Standard built 138 roads and 76 settlements in the corresponding control seats. On 377 shared validation decisions with multiple candidates, the two PPO models matched Standard 172 and 170 times respectively. Better road-choice accuracy in the second run came with fewer correct end-turn decisions. Next, test features for whether a road opens a legal settlement site and whether a bank trade moves the hand closer to a build. Evaluate on fresh boards and keep the shipped policy pinned while the gap remains.
