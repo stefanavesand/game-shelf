@@ -10,10 +10,10 @@
     "random_board": true,
     "friendly_robber": true,
     "max_actions": 2500,
-    "demo_games": 64,
-    "demo_validation_games": 12,
+    "demo_games": 100,
+    "demo_validation_games": 20,
     "bc_epochs": 40,
-    "ppo_updates": 4,
+    "ppo_updates": 1,
     "rollout_steps": 64,
     "ppo_epochs": 4,
     "minibatch": 32,
@@ -68,10 +68,10 @@
       "training/catan/trainer.py": "b52229503ef1ee5529fdb112132b0cf4b98009bb63ce8f51f72b2e788c24722e"
     },
     "sha256": "2f07487a7f5bc49fccdfee7f356f3ea2fd765256b77e7bbc00a672d367609bf4",
-    "commit": "c9c5143e01599a2ca33c3d8c7c6485ad0f1a3539"
+    "commit": "f082f32ade4e0a7429d930c7d380e260368bbbb5"
   },
-  "checkpoint_sha256": "86dd17e724b42d2470dbdd74b21e549d72f007df6a48472ff5232495c9595d4a",
-  "run_directory": "training/catan/runs/more-demonstrations",
+  "checkpoint_sha256": "2dbc5ca26b360705b57da337b73f757261caca686abe7da1df89e004812bd6b1",
+  "run_directory": "training/catan/runs/parity-imitation",
   "runtime_versions": {
     "python": "3.12.14",
     "architecture": "arm64",
@@ -94,28 +94,28 @@
   "policy_gate": "Standard handles non-economic actions first; network ranks economic candidates",
   "fallback": "Standard: experiments/bots/strategy-on.json",
   "training_summary": {
-    "updates": 4,
-    "completed_games": 8,
+    "updates": 1,
+    "completed_games": 2,
     "truncations": 0,
     "learned_actions": {
-      "END_TURN": 166,
-      "BANK_TRADE": 44,
-      "BUILD_ROAD": 25,
-      "BUILD_SETTLEMENT": 8,
-      "BUILD_CITY": 13
+      "BUILD_ROAD": 6,
+      "END_TURN": 42,
+      "BANK_TRADE": 8,
+      "BUILD_SETTLEMENT": 4,
+      "BUILD_CITY": 4
     }
   },
   "files": {
     "evaluation.json": {
-      "sha256": "9ffb684703160973a969b3ad5c4c65d1fa1b4c0167a6e010dc23ef534622cd63",
-      "bytes": 11827
+      "sha256": "d2c6658a590041dc248f95c0075976aa2564ea276c081a6fc2c8868511919965",
+      "bytes": 35911
     },
     "model.onnx": {
-      "sha256": "62cd2cbe89515231b746963ee0aaf28c2db5f42d66c833b6c343f316a7a3f40c",
+      "sha256": "96c32e48fbc792db6c25798450cf8895fff55ee35d975ece6f12f4fc7ef9e5aa",
       "bytes": 699726
     },
     "parity-fixtures.json": {
-      "sha256": "fceb59790a4073e0ee434adafe38b8605d98277d6d13c80e5cb7a130e651d13b",
+      "sha256": "3069de2c522d975a02675417740daee451be98ddc4f9c31ff0bf8ffb5061bfc5",
       "bytes": 659995
     }
   }
