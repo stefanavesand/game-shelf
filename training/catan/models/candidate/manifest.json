@@ -12,13 +12,13 @@
     "max_actions": 2500,
     "demo_games": 100,
     "demo_validation_games": 20,
-    "bc_epochs": 40,
+    "bc_epochs": 12,
     "ppo_updates": 1,
     "rollout_steps": 64,
     "ppo_epochs": 4,
     "minibatch": 32,
     "hidden": 128,
-    "lr": 0.0003,
+    "lr": 0.0001,
     "gamma": 0.995,
     "gae_lambda": 0.95,
     "clip": 0.2,
@@ -57,21 +57,21 @@
       "scripts/bots/shared-plan-policy.mjs": "eb9be0c749f6610fb79bd3adb1906effaa1dbf5ef00e6adb0b7fbf6d4f57e8f5",
       "scripts/bots/strategy-model.mjs": "5e63741ba46eefa08d303f3df6981fff0d08cd1b1b03f5c4ac98bd7b52bd1102",
       "scripts/bots/trade-policy.mjs": "db98ec879a2074d94e2b30c6eb6ddbf1d0aeda8adc6c528ef5d6907699c5defb",
-      "training/catan/artifacts.py": "ebf0d73d12a18d6064851df9812eba1a9058e80c0c80a885353038688ce1c2e6",
+      "training/catan/artifacts.py": "43046d0789ac4c98f9cc1901fd09301e2f9fe3b54f017a7e20a4067313bc2a1c",
       "training/catan/bridge.mjs": "f9b129ed8faab62d4e78802275a918fc35015f0039c67900d26a625699882169",
       "training/catan/config.py": "bf836df0350a1a870c1e6fee8c501162a7ff73dfe91c9822e084f195f151067f",
       "training/catan/features.js": "5b4d94492c23a8e2b572d55dfb7a80c11c5fdee3f674e540b15138fadde01e85",
       "training/catan/model.py": "b8e9c7e2779f7813228a62b9fee4125bd54a534c50e071ba287465a840396768",
-      "training/catan/run.py": "74199f18bf89b92d7a8f78efb53742e95b6ba3c9f7311c2fa44399d2cd95cbdf",
+      "training/catan/run.py": "f0d7aa5f18a05b281f849f014551eb11d02a0c8fbebb28ce2cf0873c2692e89d",
       "training/catan/simulator.py": "0836e1b13cdf1fdb17f0672e1f2d813319a2b6c8d3db7ccb9accba4edd2691cb",
       "training/catan/source.py": "042a538371cc1a0ea743b961d76747ec758dae865b4c057a5bd1555b55ec9db0",
-      "training/catan/trainer.py": "b52229503ef1ee5529fdb112132b0cf4b98009bb63ce8f51f72b2e788c24722e"
+      "training/catan/trainer.py": "0fea493988065f14a4b48335dbfab96df378c0d4e9c968253b397228f44b57b0"
     },
-    "sha256": "2f07487a7f5bc49fccdfee7f356f3ea2fd765256b77e7bbc00a672d367609bf4",
-    "commit": "f082f32ade4e0a7429d930c7d380e260368bbbb5"
+    "sha256": "4c217906a2fd8402f5cade70e3d2fb7663a887c6edd6c3b7d5b38a2da06e517d",
+    "commit": "3d5caf0c698367a974656defd282fdb51d5f61ff"
   },
-  "checkpoint_sha256": "2dbc5ca26b360705b57da337b73f757261caca686abe7da1df89e004812bd6b1",
-  "run_directory": "training/catan/runs/parity-imitation",
+  "checkpoint_sha256": "e9e52c48c4f685a819184e1f4d772dbef2bc88c3284f4846e46566145706d9d9",
+  "run_directory": "training/catan/runs/trade-finetune",
   "runtime_versions": {
     "python": "3.12.14",
     "architecture": "arm64",
@@ -94,29 +94,30 @@
   "policy_gate": "Standard handles non-economic actions first; network ranks economic candidates",
   "fallback": "Standard: experiments/bots/strategy-on.json",
   "training_summary": {
-    "updates": 1,
-    "completed_games": 2,
+    "updates": 0,
+    "completed_games": 0,
     "truncations": 0,
-    "learned_actions": {
-      "BUILD_ROAD": 6,
-      "END_TURN": 42,
-      "BANK_TRADE": 8,
-      "BUILD_SETTLEMENT": 4,
-      "BUILD_CITY": 4
-    }
+    "learned_actions": {}
   },
   "files": {
     "evaluation.json": {
-      "sha256": "d2c6658a590041dc248f95c0075976aa2564ea276c081a6fc2c8868511919965",
-      "bytes": 35911
+      "sha256": "64e2b842f5d0f2eb921672c6f335ea0da8d389f34483ec1eeb2a45e177292077",
+      "bytes": 24498
     },
     "model.onnx": {
-      "sha256": "96c32e48fbc792db6c25798450cf8895fff55ee35d975ece6f12f4fc7ef9e5aa",
+      "sha256": "3782ac1e7f7cd0fe0d1f1ba4abca5bb22b06355038d7055acb9e3a844432b02f",
       "bytes": 699726
     },
     "parity-fixtures.json": {
-      "sha256": "3069de2c522d975a02675417740daee451be98ddc4f9c31ff0bf8ffb5061bfc5",
-      "bytes": 659995
+      "sha256": "9d4b8fa453ea07116ba15652699b50f129d3d4980609bea0f7419ff51043db24",
+      "bytes": 659994
     }
+  },
+  "imitation_inputs": {
+    "checkpoint_sha256": "562c141645a6e511e7643a0dd73d7155e23063068a975d6e9824b519572411cc",
+    "demonstrations_sha256": "7cc5a4850aeefb64aac30b866f1cb38105349ffb1ed253666757eeea679b7418",
+    "source_sha256": "2f07487a7f5bc49fccdfee7f356f3ea2fd765256b77e7bbc00a672d367609bf4",
+    "source_commit": "e9adfac8c21e91266591b599da93201bcc1b6e16",
+    "bank_trade_weight": 0.4
   }
 }
