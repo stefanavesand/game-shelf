@@ -25,7 +25,7 @@ function advance(){
   // Only projected observations reach a policy. Hidden hands/deck/entropy are excluded.
   const d=decideWithMemory(view,profile,0,memory.get(actor)||null);
   if(d.memory)memory.set(actor,d.memory);
-  if(actor===learner&&view.state.game.phase==='main'&&!view.offer&&economic.has(d.action.type)){
+  if((actor===learner||options.frozenSeats.includes(Number(actor.slice(1))))&&view.state.game.phase==='main'&&!view.offer&&economic.has(d.action.type)){
    const actions=view.choices.filter(a=>economic.has(a.type)&&
     (a.type!=='BANK_TRADE'||a.give.amount===bankRate(view.state,actor,a.give.resource)));
    let teacher=actions.findIndex(a=>canonical(a)===canonical(d.action));
@@ -33,7 +33,7 @@ function advance(){
    // Validate it without advancing authoritative entropy before adding the candidate.
    if(teacher<0){const probe=createEntropy(entropy.snapshot(),session.id,0);applyCatan(session,actor,d.action,probe);teacher=actions.length;actions.push(d.action);}
    const goal=d.diagnostics?.plan??null;
-   pending={actions,teacher,...(options.featureSchema===GOAL_FEATURE_SCHEMA?{goal}:{}),...encodePosition(view,actions,goal)};
+   pending={actor,actions,teacher,...(options.featureSchema===GOAL_FEATURE_SCHEMA?{goal}:{}),...encodePosition(view,actions,goal)};
    return report();
   }
   act(actor,d.action);
@@ -44,13 +44,16 @@ function report(){
  const terminated=session.state.game.phase==='ended',truncated=!terminated&&steps>=options.maxActions;
   return {done:terminated||truncated,terminated,truncated,reward:terminated?(session.state.game.winnerId===learner?1:-1):0,
   winner:session.state.game.winnerId,score:score(session.state,learner,true),steps,turn:session.state.game.turn,
-  ...(pending?{obs:pending.obs,features:pending.features,teacher:pending.teacher,actions:pending.actions}:{}),
+  ...(pending?{actor:pending.actor,obs:pending.obs,features:pending.features,teacher:pending.teacher,actions:pending.actions}:{}),
   ...(truncated?{bootstrapObs:encode(catanView(session,learner),[{type:'END_TURN'}]).obs}:{}),
   ...(terminated||truncated?{finalScores:session.state.game.finalScores}:{} )};
 }
 function reset(input){
- options={maxActions:2500,playerCount:3,seat:0,randomBoard:true,friendlyRobber:true,featureSchema:FEATURE_SCHEMA,...input};
+ options={maxActions:2500,playerCount:3,seat:0,randomBoard:true,friendlyRobber:true,featureSchema:FEATURE_SCHEMA,frozenSeats:[],...input};
  if(![FEATURE_SCHEMA,GOAL_FEATURE_SCHEMA].includes(options.featureSchema)||![3,4].includes(options.playerCount)||!Number.isInteger(options.seat)||options.seat<0||options.seat>=options.playerCount||!Number.isInteger(options.seed)||options.seed<1||options.seed>0xffffffff||!Number.isInteger(options.maxActions)||options.maxActions<1)throw Error('Invalid experiment configuration');
+ if(!Array.isArray(options.frozenSeats)||new Set(options.frozenSeats).size!==options.frozenSeats.length||
+   options.frozenSeats.some(seat=>!Number.isInteger(seat)||seat<0||seat>=options.playerCount||seat===options.seat))
+  throw Error('Invalid frozen opponent seats');
  learner='p'+options.seat;memory=new Map();steps=0;
  entropy=createEntropy({rngState:options.seed,idCounter:0},'rl-'+options.seed,0);
  const scenario=generateScenario(options.randomBoard?'random-island':'classic',entropy.randomInt);
@@ -62,15 +65,16 @@ function handle(m){
  if(m.op==='reset')return reset(m.options);
  if(m.op==='step'){
   if(!pending||!Number.isInteger(m.index)||m.index<0||m.index>=pending.actions.length)throw Error('Invalid candidate index');
-  act(learner,pending.actions[m.index]);return advance();
+  act(pending.actor,pending.actions[m.index]);return advance();
  }
- if(m.op==='fixture'){if(!pending)throw Error('No current economic decision');return {...pending,view:catanView(session,learner)};}
+ if(m.op==='fixture'){if(!pending)throw Error('No current economic decision');return {...pending,view:catanView(session,pending.actor)};}
  if(m.op==='privacy'){
-  const before=catanView(session,learner),changed=structuredClone(session);
-  for(const p of changed.state.players.players)if(p.id!==learner){const counts=RESOURCES.map(r=>p.resources[r]).reverse();RESOURCES.forEach((r,i)=>p.resources[r]=counts[i]);p.developmentCards=p.developmentCards.map(c=>({...c,type:c.type==='knight'?'monopoly':'knight'}));}
+  const actor=pending?.actor??learner;
+  const before=catanView(session,actor),changed=structuredClone(session);
+  for(const p of changed.state.players.players)if(p.id!==actor){const counts=RESOURCES.map(r=>p.resources[r]).reverse();RESOURCES.forEach((r,i)=>p.resources[r]=counts[i]);p.developmentCards=p.developmentCards.map(c=>({...c,type:c.type==='knight'?'monopoly':'knight'}));}
   changed.deck.reverse();
-  const a=encodePosition(before,pending.actions,pending.goal),b=encodePosition(catanView(changed,learner),pending.actions,pending.goal);
-  return {sameFeatures:canonical(a)===canonical(b),opponentsRedacted:before.state.players.players.filter(p=>p.id!==learner).every(p=>Object.values(p.resources).every(n=>n===0)&&p.developmentCards.length===0)};
+  const a=encodePosition(before,pending.actions,pending.goal),b=encodePosition(catanView(changed,actor),pending.actions,pending.goal);
+  return {sameFeatures:canonical(a)===canonical(b),opponentsRedacted:before.state.players.players.filter(p=>p.id!==actor).every(p=>Object.values(p.resources).every(n=>n===0)&&p.developmentCards.length===0)};
  }
  if(m.op==='snapshot')return {revision:session.revision,view:catanView(session,learner)};
  throw Error('Unknown operation');

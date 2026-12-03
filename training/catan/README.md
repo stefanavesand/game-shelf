@@ -131,3 +131,17 @@ Standard-library/Node tests cover real IPC, privacy, exact legacy feature/candid
 The optional `economic-goal-candidates-v2` schema keeps the v1 board encoding and appends the Standard planner's selected goal, hand shortfalls before and after each legal action, and whether a road advances the selected route. The original PWA continues to import the v1 encoder.
 
 Set `"feature_schema": "economic-goal-candidates-v2"` for a new training run. Set `"trade_head": true` to add a residual score that applies only to bank-trade candidates. All legal actions still compete in one softmax. Train the single scorer first, then pass `--demonstrations-from` with that run's `demonstrations.pt` to train the trade head from fresh weights using exactly the same examples and validation split. Compare both on matched fresh boards. V1 feature arrays lack planner goals and require fresh trajectories for these experiments.
+
+## Frozen-opponent PPO
+
+Fork a new PPO run from a trusted local imitation checkpoint using the same model and feature contract:
+
+```sh
+python -m training.catan.run fork-self-play --config /path/to/ppo-config.json \
+  --checkpoint training/catan/runs/goal-trade-head/imitation.pt \
+  --run-dir training/catan/runs/self-play
+```
+
+The learner starts from the parent weights with a fresh optimizer. The simulator rotates through zero, one, and up to all opponent seats using a frozen copy of that parent. Every lineup stays fixed for the game. Opponents use greedy scores and each seat sees its own legal projected choices. Standard fills remaining seats and still handles decisions outside the learned gate. Only learner decisions enter PPO updates. Resume preserves the opponent snapshot and starts a fresh game.
+
+To compare exploration schedules, keep seeds, budget and parent fixed and vary `entropy_start` and `entropy_end`. Training metrics record action counts, sampled policy entropy, KL from the frozen parent, and completed/capped games. Ordinary `evaluate` measures the parent and updated model using greedy actions against Standard on fresh boards.

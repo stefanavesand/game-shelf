@@ -101,6 +101,29 @@ class BridgeTests(unittest.TestCase):
             finally:
                 sim.close()
 
+    def test_multiple_policy_seats_get_only_their_own_projection(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sim = Simulator(configuration(), temp)
+            try:
+                with self.assertRaisesRegex(RuntimeError, 'Invalid frozen opponent seats'):
+                    sim.reset(42, frozenSeats=[0])
+                state = sim.reset(42, frozenSeats=[1, 2])
+                actors = set()
+                for _ in range(40):
+                    if state['done']:
+                        break
+                    actor = state['actor']
+                    self.assertEqual(sim.call(op='fixture')['view']['you'], actor)
+                    self.assertTrue(all(sim.call(op='privacy').values()))
+                    actors.add(actor)
+                    state = sim.step(state['teacher'])
+                    if len(actors) == 3:
+                        break
+                self.assertEqual(actors, {'p0', 'p1', 'p2'})
+                self.assertEqual(sim.reset(42)['actor'], 'p0')
+            finally:
+                sim.close()
+
     def test_cutoff_is_not_a_loss(self):
         with tempfile.TemporaryDirectory() as temp:
             sim = Simulator(configuration(), temp)

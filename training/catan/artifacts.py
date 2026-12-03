@@ -156,6 +156,16 @@ def export_bundle(run, directory=None):
             training_summary=dict(updates=len(run.history), completed_games=len(run.completed_games),
                 truncations=sum(g['truncated'] for g in run.completed_games), learned_actions=dict(run.action_counts)),
             files={name: dict(sha256=digest(folder / name), bytes=(folder / name).stat().st_size) for name in sorted(REQUIRED)})
+        if run.ppo_inputs is not None:
+            manifest['ppo_inputs'] = run.ppo_inputs
+            summary = manifest['training_summary']
+            summary['frozen_opponent_decisions'] = run.frozen_actions
+            summary['games_by_frozen_opponent_count'] = {}
+            for game in run.completed_games:
+                key = str(game['frozen_opponents'])
+                summary['games_by_frozen_opponent_count'][key] = summary['games_by_frozen_opponent_count'].get(key, 0) + 1
+            if run.history:
+                summary['last_update'] = run.history[-1]
         if run.imitation_inputs is not None:
             manifest['imitation_inputs'] = run.imitation_inputs
         write_json(folder / 'manifest.json', manifest)

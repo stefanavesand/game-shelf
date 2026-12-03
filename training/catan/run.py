@@ -14,7 +14,7 @@ from .source import HERE, ROOT
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
-    for name in ('train', 'resume', 'evaluate', 'export', 'publish', 'import-legacy'):
+    for name in ('train', 'fork-self-play', 'resume', 'evaluate', 'export', 'publish', 'import-legacy'):
         command = commands.add_parser(name)
         command.add_argument('--run-dir', type=Path, default=HERE / 'runs/local')
         command.add_argument('--device', choices=['cpu', 'mps'], default='cpu')
@@ -25,7 +25,10 @@ def main(argv=None):
             inputs.add_argument('--demonstrations-from', type=Path, help='Use a matching trusted demonstration file with fresh weights')
             command.add_argument('--bank-trade-weight', type=float, default=0, help='Additional within-bank-trade ranking loss when reusing demonstrations')
             command.add_argument('--imitation-only', action='store_true')
-        if name in ('train', 'resume'):
+        if name == 'fork-self-play':
+            command.add_argument('--config', type=Path, required=True)
+            command.add_argument('--checkpoint', type=Path, required=True, help='Trusted parent imitation checkpoint')
+        if name in ('train', 'fork-self-play', 'resume'):
             command.add_argument('--updates', type=int)
         if name == 'evaluate':
             command.add_argument('--seed-start', type=int, default=3_000_000)
@@ -61,7 +64,7 @@ def main(argv=None):
     from .trainer import TrainingRun
     from .artifacts import export_bundle, publish
     run_dir = args.run_dir.resolve()
-    if args.command == 'train':
+    if args.command in ('train', 'fork-self-play'):
         cfg = configuration(json.loads(args.config.read_text()))
         if (run_dir / 'latest.pt').exists():
             raise FileExistsError('Run already exists. Use resume or another --run-dir.')
@@ -86,6 +89,9 @@ def main(argv=None):
             run.imitate(args.reuse_run, args.bank_trade_weight, args.demonstrations_from)
             if not args.imitation_only:
                 run.train(args.updates)
+        elif args.command == 'fork-self-play':
+            run.fork_self_play(args.checkpoint)
+            run.train(args.updates)
         elif args.command == 'import-legacy':
             run.import_legacy(args.checkpoint)
         else:

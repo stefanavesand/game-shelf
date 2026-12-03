@@ -49,6 +49,11 @@ class TrainingRun:
             self.history, self.bc_history, self.completed_games = [], [], []
             self.action_counts = Counter()
             self.imitation_inputs = None
+            self.ppo_inputs = None
+            self.frozen_model = None
+            self.frozen_actions = 0
+            self.frozen_seats = []
+            self.learner_seat = 0
         except BaseException:
             self.sim.close()
             raise
@@ -188,13 +193,62 @@ class TrainingRun:
         write_json(self.run_dir / 'imitation-metrics.json', self.bc_history)
         return self.bc_history
 
+    def fork_self_play(self, checkpoint):
+        # This migration adds opponent routing. The projected encoder, action gate
+        # and parameter layout retain their meanings for the recorded parent.
+        data = torch.load(checkpoint, map_location='cpu', weights_only=False)
+        source = data['source']
+        previous_bridge = '94e1f9c2645f1f6e5d07defe540a3f20dec8630d1205dd2108b9bad66508ca23'
+        changed = {path for path in source['files'].keys() | self.source['files'].keys()
+                   if source['files'].get(path) != self.source['files'].get(path)}
+        allowed = {f'training/catan/{name}' for name in ('bridge.mjs', 'run.py', 'trainer.py', 'artifacts.py')}
+        bridge_compatible = ('training/catan/bridge.mjs' not in changed
+                             or source['files'].get('training/catan/bridge.mjs') == previous_bridge)
+        if (data.get('schema_version') != 2 or data['history'] or not bridge_compatible
+                or changed - allowed or source['feature_schema'] != self.cfg['feature_schema']):
+            raise ValueError('Expected an imitation checkpoint with the same model, rules and candidate contract.')
+        if (any(data['config'][key] != self.cfg[key] for key in ('hidden', 'trade_head'))
+                or (data['obs_dim'], data['action_dim']) != (self.obs_dim, self.action_dim)):
+            raise ValueError('Parent model settings or feature shape mismatch.')
+        self.model.load_state_dict(data['model'])
+        self.bc_model_state = copy.deepcopy(self.model.state_dict())
+        self.ppo_inputs = dict(checkpoint_sha256=digest(checkpoint), source_sha256=source['sha256'],
+                               source_commit=source['commit'], opponent_schedule='rotate-0-to-all-frozen')
+        self.imitation_inputs = data.get('imitation_inputs')
+        self.bc_history = data.get('bc_history', [])
+        self.save()
+
+    def frozen_policy(self):
+        if self.frozen_model is None:
+            self.frozen_model = copy.deepcopy(self.model).eval().requires_grad_(False)
+            self.frozen_model.load_state_dict(self.bc_model_state)
+        return self.frozen_model
+
+    @torch.no_grad()
+    def advance_frozen(self, state):
+        while not state['done'] and state['actor'] != f'p{self.learner_seat}':
+            logits, _ = self.frozen_policy()(*self.batch([state]))
+            self.frozen_actions += 1
+            state = self.sim.step(int(logits[0].argmax()))
+        return state
+
     def next_game(self):
         game = self.training_game
         self.training_game += 1
-        return self.sim.reset(1_000_000+game, game % self.cfg['player_count'])
+        count = self.cfg['player_count']
+        self.learner_seat = game % count
+        opponents = [(self.learner_seat + offset) % count for offset in range(1, count)]
+        frozen_count = (game // count) % count if self.ppo_inputs else 0
+        # Alternate clockwise and counterclockwise when only part of the lineup is frozen.
+        if (game // (count * count)) % 2:
+            opponents.reverse()
+        self.frozen_seats = opponents[:frozen_count]
+        state = self.sim.reset(1_000_000+game, self.learner_seat, frozenSeats=self.frozen_seats)
+        return self.advance_frozen(state)
 
     def record_game(self, state):
-        self.completed_games.append({k: state[k] for k in ('reward', 'terminated', 'truncated', 'score', 'steps')})
+        self.completed_games.append({**{k: state[k] for k in ('reward', 'terminated', 'truncated', 'score', 'steps')},
+                                     'frozen_opponents': len(self.frozen_seats)})
 
     def train(self, updates=None):
         cfg = self.cfg
@@ -209,7 +263,7 @@ class TrainingRun:
                     self.state = self.next_game()
                 index, logp, value = self.choose(self.state)
                 self.action_counts[self.state['actions'][index]['type']] += 1
-                nxt = self.sim.step(index)
+                nxt = self.advance_frozen(self.sim.step(index))
                 transitions.append(dict(obs=self.state['obs'], features=self.state['features'],
                     action=index, old_logp=logp, value=value, reward=nxt['reward'],
                     next_value=self.value_of(nxt), done=nxt['done']))
@@ -258,6 +312,13 @@ class TrainingRun:
                 value_loss=mean[2], approx_kl=mean[3], clip_fraction=mean[4], entropy_coef=entropy_coef,
                 decisions_per_second=len(transitions)/elapsed, completed_games=len(self.completed_games),
                 truncations=sum(g['truncated'] for g in self.completed_games)))
+            if self.ppo_inputs:
+                with torch.no_grad():
+                    inputs = self.batch(transitions)
+                    logits, _ = self.model(*inputs)
+                    parent, _ = self.frozen_policy()(*inputs)
+                    self.history[-1]['kl_from_parent'] = float(torch.distributions.kl_divergence(
+                        Categorical(logits=parent), Categorical(logits=logits)).mean())
             self.save()
             write_json(self.run_dir / 'training-metrics.json', self.history)
         return self.history
@@ -269,7 +330,7 @@ class TrainingRun:
             obs_dim=self.obs_dim, action_dim=self.action_dim, model=self.model.state_dict(),
             optimizer=self.optimizer.state_dict(), bc_model_state=self.bc_model_state,
             history=self.history, bc_history=self.bc_history, completed_games=self.completed_games,
-            imitation_inputs=self.imitation_inputs,
+            imitation_inputs=self.imitation_inputs, ppo_inputs=self.ppo_inputs, frozen_actions=self.frozen_actions,
             training_game=self.training_game, action_counts=dict(self.action_counts),
             numpy_rng=self.rng.bit_generator.state, torch_rng=torch.get_rng_state(), python_rng=random.getstate())
         temp = self.run_dir / (name+'.tmp')
@@ -296,6 +357,9 @@ class TrainingRun:
         self.history = data['history']
         self.bc_history = data.get('bc_history', [])
         self.imitation_inputs = data.get('imitation_inputs')
+        self.ppo_inputs = data.get('ppo_inputs')
+        self.frozen_actions = data.get('frozen_actions', 0)
+        self.frozen_model = None
         self.completed_games = data['completed_games']
         self.training_game = data['training_game']
         self.action_counts = Counter(data.get('action_counts', {}))
