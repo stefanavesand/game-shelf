@@ -4,7 +4,22 @@ const ROOT=new URL('../',self.registration.scope),NAME='game-shelf-offline-'+sel
 const FILES=[...self.OFFLINE_ASSETS,{path:'play/offline-assets.js',sha256:'__OFFLINE_SCRIPT_SHA__'}];
 const url=path=>new URL(path,ROOT).href;
 async function valid(response,hash){if(!response?.ok)return false;const value=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());return Array.from(new Uint8Array(value),b=>b.toString(16).padStart(2,'0')).join('')===hash;}
-async function verified(){const cache=await caches.open(NAME);for(const f of FILES)if(!await valid(await cache.match(url(f.path)),f.sha256))return false;return FILES.length>1;}
+async function verified(){
+ const cache=await caches.open(NAME);
+ // Keep hash verification bounded while shortening the activation check for larger bundles.
+ for(let start=0;start<FILES.length;start+=8){
+  const results=await Promise.all(FILES.slice(start,start+8).map(async f=>valid(await cache.match(url(f.path)),f.sha256)));
+  if(!results.every(Boolean))return false;
+ }
+ return FILES.length>1;
+}
+let pendingCheck;
+function checkCache(){
+ // Several open windows can poll the same worker while an update is waiting.
+ // Activation always performs a fresh check of the candidate package.
+ pendingCheck??=verified().finally(()=>{pendingCheck=null;});
+ return pendingCheck;
+}
 let downloadTask;
 async function download(){
  if(downloadTask)return downloadTask;
@@ -53,7 +68,7 @@ self.addEventListener('message',event=>{
  event.waitUntil((async()=>{
   const type=event.data?.type;
   if(type==='REPAIR'){try{await download();}catch{/* Keep the current app; report verification failure below. */}}
-  let ready=['CHECK','REPAIR','ACTIVATE'].includes(type)?await verified():false;
+  let ready=type==='CHECK'?await checkCache():['REPAIR','ACTIVATE'].includes(type)?await verified():false;
   if(type==='ACTIVATE'&&ready)ready=await otherWindowsIdle(event.source);
   event.ports[0]?.postMessage({version:self.OFFLINE_VERSION,engine:self.OFFLINE_ENGINE,breaking:self.OFFLINE_BREAKING===true,releaseVersion:self.OFFLINE_RELEASE||null,ready});
   if(type==='ACTIVATE'&&ready)await self.skipWaiting();

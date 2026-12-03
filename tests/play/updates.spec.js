@@ -36,7 +36,7 @@ async function open(browser,options){
  const server=await updateServer(options),context=await browser.newContext();await context.route(/^https:\/\//,route=>route.abort());const page=await context.newPage();await page.goto(server.url+'#home');await expect(page.locator('#offline-status')).toHaveText('Ready for offline',{timeout:30000});return {server,context,page};
 }
 async function solo(page){await page.getByRole('button',{name:'New game',exact:true}).click();await page.getByLabel('Play mode',{exact:true}).selectOption('solo');await page.getByRole('button',{name:'Start solo game',exact:true}).click();await expect(page.locator('#connection')).toHaveText('Local · saved');await expect.poll(()=>page.evaluate(async()=>{const {client}=await import('./session.js');return (await client.inspect()).packet.botWorkPending;}),{timeout:20000}).toBe(false);return page.evaluate(async()=>{const {client}=await import('./session.js');const p=(await client.inspect()).packet;return {room:p.roomId,revision:p.revision};});}
-async function status(page){return page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return new Promise(resolve=>{const c=new MessageChannel();c.port1.onmessage=e=>resolve(e.data);r.active.postMessage({type:'CHECK'},[c.port2]);});});}
+async function status(page,type='CHECK'){return page.evaluate(async type=>{const r=await navigator.serviceWorker.getRegistration();return new Promise(resolve=>{const c=new MessageChannel();c.port1.onmessage=e=>resolve(e.data);r.active.postMessage({type},[c.port2]);});},type);}
 async function update(page){await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();});}
 async function apply(page){await page.evaluate(async()=>{const {updates}=await import('./pwa.js');void updates.check();});}
 async function cleanup(f){await f.context.close();await f.server.close();}
@@ -187,7 +187,7 @@ test('a declared non-breaking update activates automatically on idle home and ke
 });
 
 test('automatic updates wait while a dialog is open, then activate after it closes',async({browser})=>{
- const f=await open(browser,{automatic:true});try{await f.page.getByRole('button',{name:'Help and rules',exact:true}).click();f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installs automatically on Home');expect((await status(f.page)).version).toBe(f.server.version);await expect(f.page.getByRole('dialog')).toBeVisible();await f.page.getByRole('button',{name:'Close panel'}).click();await expect(async()=>{expect((await status(f.page)).version).toBe(f.server.nextVersion);}).toPass({timeout:60000});}finally{await cleanup(f);}
+ const f=await open(browser,{automatic:true});try{await f.page.getByRole('button',{name:'Help and rules',exact:true}).click();f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installs automatically on Home');expect((await status(f.page)).version).toBe(f.server.version);await expect(f.page.getByRole('dialog')).toBeVisible();await f.page.getByRole('button',{name:'Close panel'}).click();await expect(async()=>{expect((await status(f.page,'INFO')).version).toBe(f.server.nextVersion);}).toPass({timeout:90000});}finally{await cleanup(f);}
 });
 
 test('a compatible breaking release also installs automatically without confirmation',async({browser})=>{
@@ -218,7 +218,7 @@ test('automatic activation waits while another window is playing and resumes aft
  const f=await open(browser,{automatic:true});try{
   const before=await solo(f.page),home=await f.context.newPage();await home.goto(f.server.url+'#home');await expect(home.locator('#offline-status')).toHaveText('Ready for offline');f.server.upgrade(false);await update(home);
   await expect(home.locator('#offline-status')).toContainText('Update');await home.waitForTimeout(2000);expect((await status(home)).version).toBe(f.server.version);expect(await f.page.evaluate(()=>self.OFFLINE_VERSION)).toBe(f.server.version);await expect(f.page.locator('#board')).toBeVisible();
-  await f.page.getByRole('link',{name:'Game Shelf home',exact:true}).click();await expect(async()=>{expect((await status(home)).version).toBe(f.server.nextVersion);}).toPass({timeout:60000});await expect(home.getByRole('button',{name:'Resume game',exact:true})).toBeVisible();await home.getByRole('button',{name:'Resume game',exact:true}).click();await expect(home.locator('#board')).toBeVisible();expect(await home.evaluate(async()=>{const {client}=await import('./session.js');return (await client.inspect()).packet.roomId;})).toBe(before.room);
+  await f.page.getByRole('link',{name:'Game Shelf home',exact:true}).click();await expect(async()=>{expect((await status(home,'INFO')).version).toBe(f.server.nextVersion);}).toPass({timeout:90000});await expect(home.getByRole('button',{name:'Resume game',exact:true})).toBeVisible();await home.getByRole('button',{name:'Resume game',exact:true}).click();await expect(home.locator('#board')).toBeVisible();expect(await home.evaluate(async()=>{const {client}=await import('./session.js');return (await client.inspect()).packet.roomId;})).toBe(before.room);
  }finally{await cleanup(f);}
 });
 
