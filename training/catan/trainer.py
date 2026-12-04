@@ -51,6 +51,9 @@ class TrainingRun:
             self.imitation_inputs = None
             self.ppo_inputs = None
             self.frozen_model = None
+            self.snapshots = {}
+            self.snapshot_models = {}
+            self.opponent_updates = {}
             self.frozen_actions = 0
             self.frozen_seats = []
             self.learner_seat = 0
@@ -193,7 +196,7 @@ class TrainingRun:
         write_json(self.run_dir / 'imitation-metrics.json', self.bc_history)
         return self.bc_history
 
-    def fork_self_play(self, checkpoint, *, standard_only=False, board_seed_start=1_000_000):
+    def fork_self_play(self, checkpoint, *, standard_only=False, board_seed_start=1_000_000, opponents=None):
         # This migration adds opponent routing. The projected encoder, action gate
         # and parameter layout retain their meanings for the recorded parent.
         if not 1_000_000 <= board_seed_start < 2_000_000:
@@ -203,7 +206,7 @@ class TrainingRun:
         previous_bridge = '94e1f9c2645f1f6e5d07defe540a3f20dec8630d1205dd2108b9bad66508ca23'
         changed = {path for path in source['files'].keys() | self.source['files'].keys()
                    if source['files'].get(path) != self.source['files'].get(path)}
-        allowed = {f'training/catan/{name}' for name in ('bridge.mjs', 'run.py', 'trainer.py', 'artifacts.py')}
+        allowed = {f'training/catan/{name}' for name in ('bridge.mjs', 'run.py', 'trainer.py', 'artifacts.py', 'winning-action.js')}
         bridge_compatible = ('training/catan/bridge.mjs' not in changed
                              or source['files'].get('training/catan/bridge.mjs') == previous_bridge)
         if (data.get('schema_version') != 2 or data['history'] or not bridge_compatible
@@ -214,9 +217,12 @@ class TrainingRun:
             raise ValueError('Parent model settings or feature shape mismatch.')
         self.model.load_state_dict(data['model'])
         self.bc_model_state = copy.deepcopy(self.model.state_dict())
+        lineup = opponents or ('standard-only' if standard_only else 'rotate-0-to-all-frozen')
         self.ppo_inputs = dict(checkpoint_sha256=digest(checkpoint), source_sha256=source['sha256'],
                                source_commit=source['commit'], board_seed_start=board_seed_start,
-                               opponent_schedule='standard-only' if standard_only else 'rotate-0-to-all-frozen')
+                               opponent_schedule=lineup)
+        if opponents:
+            self.ppo_inputs['policy_gate'] = 'immediate-economic-win-v3'
         self.imitation_inputs = data.get('imitation_inputs')
         self.bc_history = data.get('bc_history', [])
         self.save()
@@ -227,10 +233,20 @@ class TrainingRun:
             self.frozen_model.load_state_dict(self.bc_model_state)
         return self.frozen_model
 
+    def opponent_policy(self, actor):
+        update = self.opponent_updates.get(int(actor[1:]))
+        if update is None:
+            return self.frozen_policy()
+        if update not in self.snapshot_models:
+            model = copy.deepcopy(self.frozen_policy())
+            model.load_state_dict(self.snapshots[update])
+            self.snapshot_models[update] = model
+        return self.snapshot_models[update]
+
     @torch.no_grad()
     def advance_frozen(self, state):
         while not state['done'] and state['actor'] != f'p{self.learner_seat}':
-            logits, _ = self.frozen_policy()(*self.batch([state]))
+            logits, _ = self.opponent_policy(state['actor'])(*self.batch([state]))
             self.frozen_actions += 1
             state = self.sim.step(int(logits[0].argmax()))
         return state
@@ -242,21 +258,31 @@ class TrainingRun:
         self.learner_seat = game % count
         opponents = [(self.learner_seat + offset) % count for offset in range(1, count)]
         inputs = self.ppo_inputs or {}
-        mixed = inputs.get('opponent_schedule') == 'rotate-0-to-all-frozen'
-        frozen_count = (game // count) % count if mixed else 0
+        lineup = inputs.get('opponent_schedule')
+        guarded = 'policy_gate' in inputs
+        frozen_count = count-1 if guarded else (game // count) % count if lineup == 'rotate-0-to-all-frozen' else 0
         # Alternate clockwise and counterclockwise when only part of the lineup is frozen.
         if (game // (count * count)) % 2:
             opponents.reverse()
         self.frozen_seats = opponents[:frozen_count]
+        self.opponent_updates = {}
+        if lineup == 'snapshot-pool' and self.snapshots:
+            updates = sorted(self.snapshots)
+            # Use a recent or older snapshot in one seat and keep the rest on shipped v2.
+            snapshot = updates[-1] if (game // count) % 2 == 0 else updates[0]
+            self.opponent_updates[opponents[0]] = snapshot
         board_seed = inputs.get('board_seed_start', 1_000_000) + game
         if board_seed >= 2_000_000:
             raise ValueError('PPO exhausted its reserved board seed range.')
-        state = self.sim.reset(board_seed, self.learner_seat, frozenSeats=self.frozen_seats)
+        guarded_seats = [self.learner_seat, *self.opponent_updates] if guarded else []
+        state = self.sim.reset(board_seed, self.learner_seat, frozenSeats=self.frozen_seats, guardedSeats=guarded_seats)
         return self.advance_frozen(state)
 
     def record_game(self, state):
         self.completed_games.append({**{k: state[k] for k in ('reward', 'terminated', 'truncated', 'score', 'steps')},
-                                     'frozen_opponents': len(self.frozen_seats)})
+                                     'frozen_opponents': len(self.frozen_seats),
+                                     'snapshot_opponents': dict(self.opponent_updates),
+                                     'winning_builds': state['winningBuilds']})
 
     def train(self, updates=None):
         cfg = self.cfg
@@ -327,6 +353,11 @@ class TrainingRun:
                     parent, _ = self.frozen_policy()(*inputs)
                     self.history[-1]['kl_from_parent'] = float(torch.distributions.kl_divergence(
                         Categorical(logits=parent), Categorical(logits=logits)).mean())
+            if self.ppo_inputs and 'policy_gate' in self.ppo_inputs and len(self.history) % 4 == 0:
+                update = len(self.history)
+                if self.ppo_inputs['opponent_schedule'] == 'snapshot-pool':
+                    self.snapshots[update] = {name: tensor.detach().cpu().clone() for name, tensor in self.model.state_dict().items()}
+                self.save(f'update-{update}.pt')
             self.save()
             write_json(self.run_dir / 'training-metrics.json', self.history)
         return self.history
@@ -338,7 +369,7 @@ class TrainingRun:
             obs_dim=self.obs_dim, action_dim=self.action_dim, model=self.model.state_dict(),
             optimizer=self.optimizer.state_dict(), bc_model_state=self.bc_model_state,
             history=self.history, bc_history=self.bc_history, completed_games=self.completed_games,
-            imitation_inputs=self.imitation_inputs, ppo_inputs=self.ppo_inputs, frozen_actions=self.frozen_actions,
+            imitation_inputs=self.imitation_inputs, ppo_inputs=self.ppo_inputs, frozen_actions=self.frozen_actions, snapshots=self.snapshots,
             training_game=self.training_game, action_counts=dict(self.action_counts),
             numpy_rng=self.rng.bit_generator.state, torch_rng=torch.get_rng_state(), python_rng=random.getstate())
         temp = self.run_dir / (name+'.tmp')
@@ -368,6 +399,8 @@ class TrainingRun:
         self.ppo_inputs = data.get('ppo_inputs')
         self.frozen_actions = data.get('frozen_actions', 0)
         self.frozen_model = None
+        self.snapshots = data.get('snapshots', {})
+        self.snapshot_models = {}
         self.completed_games = data['completed_games']
         self.training_game = data['training_game']
         self.action_counts = Counter(data.get('action_counts', {}))
@@ -398,38 +431,53 @@ class TrainingRun:
         write_json(self.run_dir / 'legacy-import.json', dict(checkpoint_sha256=digest(path), source=str(path),
             note='Imported model/optimizer/RNG; historical CSV evaluation has no model hash and is not certified.'))
 
-    def evaluate(self, seeds, include_imitation=True, include_standard=True):
+    def evaluate(self, seeds, include_imitation=True, include_standard=True, *, opponents='standard', include_guarded_parent=False, player_count=None, random_board=None):
         if (self.run_dir / 'latest.pt').exists() is False:
             raise FileNotFoundError('Save a checkpoint before evaluation')
         trained = copy.deepcopy(self.model.state_dict())
+        if opponents not in ('standard', 'v2'):
+            raise ValueError('Unsupported evaluation opponents.')
+        count = player_count or self.cfg['player_count']
         evaluation = Simulator(self.cfg, self.run_dir)
+        parent = self.frozen_policy() if opponents == 'v2' else None
         rows = []
         policies = ['standard'] if include_standard else []
         if include_imitation or not self.history:
             policies.append('imitation')
+        if include_guarded_parent:
+            policies.append('guarded-parent')
         if self.history:
             policies.append('ppo')
         try:
             for seed in tqdm(seeds, desc='Held-out seed blocks'):
-                for seat in range(self.cfg['player_count']):
+                for seat in range(count):
                     for policy in policies:
                         if policy != 'standard':
-                            self.model.load_state_dict(self.bc_model_state if policy == 'imitation' else trained)
-                        state = evaluation.reset(seed, seat)
+                            self.model.load_state_dict(self.bc_model_state if policy in ('imitation', 'guarded-parent') else trained)
+                        guarded = policy == 'guarded-parent' or (policy == 'ppo' and 'policy_gate' in (self.ppo_inputs or {}))
+                        frozen = [i for i in range(count) if i != seat] if parent is not None else []
+                        state = evaluation.reset(seed, seat, playerCount=count, frozenSeats=frozen,
+                                                 guardedSeats=[seat] if guarded else [],
+                                                 **({'randomBoard': random_board} if random_board is not None else {}))
                         counts = Counter()
                         while not state['done']:
+                            if state['actor'] != f'p{seat}':
+                                with torch.no_grad():
+                                    logits, _ = parent(*self.batch([state]))
+                                state = evaluation.step(int(logits[0].argmax()))
+                                continue
                             index = state['teacher'] if policy == 'standard' else self.choose(state, greedy=True)[0]
                             counts[state['actions'][index]['type']] += 1
                             state = evaluation.step(index)
                         rows.append(dict(seed=int(seed), seat=seat, policy=policy,
                             terminated=state['terminated'], truncated=state['truncated'],
                             win=int(state['reward']==1), score=state['score'], steps=state['steps'],
-                            actions=dict(counts)))
+                            actions=dict(counts), winning_builds=state['winningBuilds']))
         finally:
             self.model.load_state_dict(trained)
             evaluation.close()
         report = dict(schema_version=1, checkpoint_sha256=digest(self.run_dir / 'latest.pt'),
-            source_sha256=self.source['sha256'], seed_blocks=len(list(seeds)),
+            source_sha256=self.source['sha256'], seed_blocks=len(list(seeds)), opponents=opponents,
             status='evaluated', promotion_status='experimental_not_promoted', rows=rows)
         write_json(self.run_dir / 'evaluation.json', report)
         return report

@@ -28,7 +28,9 @@ def main(argv=None):
         if name == 'fork-self-play':
             command.add_argument('--config', type=Path, required=True)
             command.add_argument('--checkpoint', type=Path, required=True, help='Trusted parent imitation checkpoint')
-            command.add_argument('--standard-only', action='store_true', help='Use Standard at every opponent seat')
+            lineup = command.add_mutually_exclusive_group()
+            lineup.add_argument('--standard-only', action='store_true', help='Use Standard at every opponent seat')
+            lineup.add_argument('--opponents', choices=['fixed-v2', 'snapshot-pool'], help='Use the v3 winning-build gate and alternate opponent policy')
             command.add_argument('--board-seed-start', type=int, default=1_000_000)
             command.add_argument('--bundle-dir', type=Path, help='Separate export directory under training/catan/models')
         if name in ('train', 'fork-self-play', 'resume'):
@@ -93,7 +95,7 @@ def main(argv=None):
             if not args.imitation_only:
                 run.train(args.updates)
         elif args.command == 'fork-self-play':
-            run.fork_self_play(args.checkpoint, standard_only=args.standard_only, board_seed_start=args.board_seed_start)
+            run.fork_self_play(args.checkpoint, standard_only=args.standard_only, board_seed_start=args.board_seed_start, opponents=args.opponents)
             run.train(args.updates)
         elif args.command == 'import-legacy':
             run.import_legacy(args.checkpoint)

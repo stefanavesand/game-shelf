@@ -75,3 +75,17 @@ The browser uses the Standard planner's selected goal, the v2 candidate encoder,
 git show a455393:training/catan/models/candidate/model.onnx > /tmp/experimental-solo-v2.onnx
 .venv/bin/python -m training.catan.export_browser_weights /tmp/experimental-solo-v2.onnx play/bots/experimental/solo-v2.bin --version v2
 ```
+
+## V3 outcome-only training plan
+
+**Objective.** Beat shipped Model v2 while maintaining performance against Standard. Start from the exact v2 imitation weights at `a455393`. The shipped binary remains the stable comparison point.
+
+1. Add a v3 training gate that takes an immediately winning legal economic build, including a road that wins through Longest Road. Keep the v2 feature encoder and architecture. Standard still chooses goals and handles actions outside the learned economic gate. Compare shipped v2 with and without the safeguard to measure its contribution separately.
+2. Run two arms with the same parent checkpoint, fresh optimizer, paired RNG and board ranges, and the same lower entropy schedule (0.005 → 0.001). The fixed-v2 arm uses shipped v2 opponents. The snapshot-pool arm starts there, then rotates recent and older frozen v3 checkpoints into one opponent seat while keeping at least half the opponents on v2. Freeze every seat assignment for the game. Only the learner's decisions enter PPO. Use terminal win +1, loss −1 and zero intermediate reward, with capped games bootstrapped and reported.
+3. Smoke-test 512 learner decisions per arm. Then run three paired training seeds at 4,096 learner decisions per run. Save checkpoints at 1,024, 2,048 and 4,096 decisions. Compare across equal decision budgets, record completed games and select a checkpoint by wins, using mean VP as the tiebreaker.
+4. Evaluate the checkpoint using greedy actions on at least 24 untouched boards per confirmation lineup, rotating all seats against shipped-v2 opponents and against Standard. Include the shipped and safeguarded v2 controls. Use the same board seeds and seats for every comparator. The initial benchmark is three-player Random Island. Before proposing a release, also check Classic and four-player games separately.
+5. Primary metric is paired win-rate difference, with uncertainty estimated by resampling boards and retaining their seat rotations. Require the confirmation interval to support a gain over shipped v2 and rule out a loss of more than five percentage points versus v2's established performance against Standard. Track VP, winning builds, discards and stalls as diagnostics. Expand confirmation with the same frozen checkpoint if evidence is inconclusive.
+
+Use board seeds from 1000000–1999999 for training. Checkpoint selection uses 3001300–3001307 and confirmation uses 3001400–3001423. These are disjoint from earlier published comparisons. If the pool wins across training seeds, expand the opponent pool. If both arms stall, compare one position-based reward change against the outcome-only control. If late-game goal choices remain the limiting factor, test learned goal ranking separately.
+
+**Handoff.** Publish the selected experimental ONNX, exact checkpoint evaluation and parity fixtures. Keep the installed mixed mode on v2 during training. Track strength and device follow-ups under BOT-VALIDATION-01 and BOT-14.

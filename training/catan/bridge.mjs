@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {newCatan,applyCatan,catanView,eligibleActors,RESOURCES} from '../../play/catan/rules/index.js';
 import {encode,FEATURE_SCHEMA,ECONOMIC_TYPES} from './features.js';
 import {encodeGoal,GOAL_FEATURE_SCHEMA} from './goal-features.js';
+import {winningBuild} from './winning-action.js';
 import {score} from '../../play/catan/rules/scoring.js';
 import {bankRate} from '../../play/catan/rules/board.js';
 import {generateScenario} from '../../play/catan/rules/scenarios.js';
@@ -11,7 +12,7 @@ import {createEntropy} from '../../play/catan/entropy.js';
 import {decideWithMemory,validateProfile,canonical} from '../../scripts/bots/profiles.mjs';
 const profile=validateProfile(JSON.parse(readFileSync(new URL('../../experiments/bots/strategy-on.json',import.meta.url))));
 const economic=new Set(ECONOMIC_TYPES);
-let session,entropy,memory,learner,options,steps,pending;
+let session,entropy,memory,learner,options,steps,pending,winningBuilds;
 function act(actor,action){
  session=applyCatan(session,actor,action,entropy);steps++;
  for(const r of RESOURCES){const values=[session.state.game.bank[r],...session.state.players.players.map(p=>p.resources[r])];if(values.some(n=>!Number.isInteger(n)||n<0)||values.reduce((a,b)=>a+b,0)!==19)throw Error('Resource conservation failure');}
@@ -25,6 +26,8 @@ function advance(){
   // Only projected observations reach a policy. Hidden hands/deck/entropy are excluded.
   const d=decideWithMemory(view,profile,0,memory.get(actor)||null);
   if(d.memory)memory.set(actor,d.memory);
+  const win=options.guardedSeats.includes(Number(actor.slice(1)))&&winningBuild(view);
+  if(win){if(actor===learner)winningBuilds++;act(actor,win);continue;}
   if((actor===learner||options.frozenSeats.includes(Number(actor.slice(1))))&&view.state.game.phase==='main'&&!view.offer&&economic.has(d.action.type)){
    const actions=view.choices.filter(a=>economic.has(a.type)&&
     (a.type!=='BANK_TRADE'||a.give.amount===bankRate(view.state,actor,a.give.resource)));
@@ -43,18 +46,20 @@ function advance(){
 function report(){
  const terminated=session.state.game.phase==='ended',truncated=!terminated&&steps>=options.maxActions;
   return {done:terminated||truncated,terminated,truncated,reward:terminated?(session.state.game.winnerId===learner?1:-1):0,
-  winner:session.state.game.winnerId,score:score(session.state,learner,true),steps,turn:session.state.game.turn,
+  winner:session.state.game.winnerId,score:score(session.state,learner,true),steps,winningBuilds,turn:session.state.game.turn,
   ...(pending?{actor:pending.actor,obs:pending.obs,features:pending.features,teacher:pending.teacher,actions:pending.actions}:{}),
   ...(truncated?{bootstrapObs:encode(catanView(session,learner),[{type:'END_TURN'}]).obs}:{}),
   ...(terminated||truncated?{finalScores:session.state.game.finalScores}:{} )};
 }
 function reset(input){
- options={maxActions:2500,playerCount:3,seat:0,randomBoard:true,friendlyRobber:true,featureSchema:FEATURE_SCHEMA,frozenSeats:[],...input};
+ options={maxActions:2500,playerCount:3,seat:0,randomBoard:true,friendlyRobber:true,featureSchema:FEATURE_SCHEMA,frozenSeats:[],guardedSeats:[],...input};
  if(![FEATURE_SCHEMA,GOAL_FEATURE_SCHEMA].includes(options.featureSchema)||![3,4].includes(options.playerCount)||!Number.isInteger(options.seat)||options.seat<0||options.seat>=options.playerCount||!Number.isInteger(options.seed)||options.seed<1||options.seed>0xffffffff||!Number.isInteger(options.maxActions)||options.maxActions<1)throw Error('Invalid experiment configuration');
  if(!Array.isArray(options.frozenSeats)||new Set(options.frozenSeats).size!==options.frozenSeats.length||
    options.frozenSeats.some(seat=>!Number.isInteger(seat)||seat<0||seat>=options.playerCount||seat===options.seat))
   throw Error('Invalid frozen opponent seats');
- learner='p'+options.seat;memory=new Map();steps=0;
+ if(!Array.isArray(options.guardedSeats)||options.guardedSeats.some(seat=>seat!==options.seat&&!options.frozenSeats.includes(seat)))
+  throw Error('Invalid guarded policy seats');
+ learner='p'+options.seat;memory=new Map();steps=0;winningBuilds=0;
  entropy=createEntropy({rngState:options.seed,idCounter:0},'rl-'+options.seed,0);
  const scenario=generateScenario(options.randomBoard?'random-island':'classic',entropy.randomInt);
  const seats=Array.from({length:options.playerCount},(_,i)=>({id:'p'+i,name:'Synthetic seat '+i,kind:'human',level:'standard'}));

@@ -98,7 +98,7 @@ def export_bundle(run, directory=None):
     fixtures = []
     try:
         for seed in (5_000_001, 5_000_002):
-            state = fixture_sim.reset(seed)
+            state = fixture_sim.reset(seed, guardedSeats=[0] if (run.ppo_inputs or {}).get('policy_gate') else [])
             for _ in range(6):
                 if state['done']:
                     break
@@ -158,6 +158,10 @@ def export_bundle(run, directory=None):
             files={name: dict(sha256=digest(folder / name), bytes=(folder / name).stat().st_size) for name in sorted(REQUIRED)})
         if run.ppo_inputs is not None:
             manifest['ppo_inputs'] = run.ppo_inputs
+            if run.ppo_inputs.get('policy_gate') == 'immediate-economic-win-v3':
+                manifest['policy_gate'] = 'Take an immediate winning build; otherwise use the inherited Standard economic gate.'
+                manifest['training_summary']['games_with_snapshot_opponents'] = sum(bool(g['snapshot_opponents']) for g in run.completed_games)
+                manifest['training_summary']['winning_builds'] = sum(g['winning_builds'] for g in run.completed_games)
             summary = manifest['training_summary']
             summary['frozen_opponent_decisions'] = run.frozen_actions
             summary['games_by_frozen_opponent_count'] = {}
