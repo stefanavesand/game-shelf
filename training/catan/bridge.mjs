@@ -22,10 +22,10 @@ function act(actor,action){
   diagnostics.discards++;
   diagnostics.cardsDiscarded+=Object.values(action.resources).reduce((a,b)=>a+b,0);
  }
- if(action.type==='BUILD_SETTLEMENT'&&settlementTarget){
-  if(actor!==learner&&!validSetupSettlements(session.state).some(v=>vertexKey(v)===settlementTarget)){
-   diagnostics.contestedTargetsLost++;settlementTarget=null;
-  }else if(actor===learner&&vertexKey(action.vertex)===settlementTarget)settlementTarget=null;
+ if(action.type==='BUILD_SETTLEMENT'&&settlementTarget&&
+    !validSetupSettlements(session.state).some(v=>vertexKey(v)===settlementTarget)){
+  if(actor!==learner)diagnostics.contestedTargetsLost++;
+  settlementTarget=null;
  }
  for(const r of RESOURCES){const values=[session.state.game.bank[r],...session.state.players.players.map(p=>p.resources[r])];if(values.some(n=>!Number.isInteger(n)||n<0)||values.reduce((a,b)=>a+b,0)!==19)throw Error('Resource conservation failure');}
 }
@@ -40,7 +40,7 @@ function advance(){
   const d=decideWithMemory(view,profile,0,previous);
   if(actor===learner&&d.diagnostics?.selection){
    const goal=d.diagnostics.plan;
-   if(previous?.goalKey&&previous.goalKey!==goal?.key){
+   if(previous?.data.goalKey&&previous.data.goalKey!==goal?.key){
     diagnostics.goalSwitches++;
     if(d.diagnostics.selection==='GOAL_UNAVAILABLE_WITHIN_BOUNDS')diagnostics.unavailableGoalSwitches++;
    }
