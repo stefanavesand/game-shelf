@@ -7,14 +7,26 @@ import {encodeGoal,GOAL_FEATURE_SCHEMA} from './goal-features.js';
 import {winningBuild} from './winning-action.js';
 import {score} from '../../play/catan/rules/scoring.js';
 import {bankRate} from '../../play/catan/rules/board.js';
+import {validSetupSettlements} from '../../play/catan/rules/setup.js';
+import {vertexKey} from '../../play/catan/rules/geometry.js';
 import {generateScenario} from '../../play/catan/rules/scenarios.js';
 import {createEntropy} from '../../play/catan/entropy.js';
 import {decideWithMemory,validateProfile,canonical} from '../../scripts/bots/profiles.mjs';
 const profile=validateProfile(JSON.parse(readFileSync(new URL('../../experiments/bots/strategy-on.json',import.meta.url))));
 const economic=new Set(ECONOMIC_TYPES);
 let session,entropy,memory,learner,options,steps,pending,winningBuilds;
+let diagnostics, settlementTarget;
 function act(actor,action){
  session=applyCatan(session,actor,action,entropy);steps++;
+ if(actor===learner&&action.type==='DISCARD_RESOURCES'){
+  diagnostics.discards++;
+  diagnostics.cardsDiscarded+=Object.values(action.resources).reduce((a,b)=>a+b,0);
+ }
+ if(action.type==='BUILD_SETTLEMENT'&&settlementTarget){
+  if(actor!==learner&&!validSetupSettlements(session.state).some(v=>vertexKey(v)===settlementTarget)){
+   diagnostics.contestedTargetsLost++;settlementTarget=null;
+  }else if(actor===learner&&vertexKey(action.vertex)===settlementTarget)settlementTarget=null;
+ }
  for(const r of RESOURCES){const values=[session.state.game.bank[r],...session.state.players.players.map(p=>p.resources[r])];if(values.some(n=>!Number.isInteger(n)||n<0)||values.reduce((a,b)=>a+b,0)!==19)throw Error('Resource conservation failure');}
 }
 function encodePosition(view,actions,goal){return options.featureSchema===GOAL_FEATURE_SCHEMA?encodeGoal(view,actions,goal):encode(view,actions);}
@@ -24,7 +36,16 @@ function advance(){
   const actor=eligibleActors(session)[0];if(!actor)throw Error('No eligible actor');
   const view=catanView(session,actor);
   // Only projected observations reach a policy. Hidden hands/deck/entropy are excluded.
-  const d=decideWithMemory(view,profile,0,memory.get(actor)||null);
+  const previous=memory.get(actor)||null;
+  const d=decideWithMemory(view,profile,0,previous);
+  if(actor===learner&&d.diagnostics?.selection){
+   const goal=d.diagnostics.plan;
+   if(previous?.goalKey&&previous.goalKey!==goal?.key){
+    diagnostics.goalSwitches++;
+    if(d.diagnostics.selection==='GOAL_UNAVAILABLE_WITHIN_BOUNDS')diagnostics.unavailableGoalSwitches++;
+   }
+   settlementTarget=goal?.kind==='settlement'?vertexKey(goal.vertex):null;
+  }
   if(d.memory)memory.set(actor,d.memory);
   const win=options.guardedSeats.includes(Number(actor.slice(1)))&&winningBuild(view);
   if(win){if(actor===learner)winningBuilds++;act(actor,win);continue;}
@@ -49,7 +70,9 @@ function report(){
   winner:session.state.game.winnerId,score:score(session.state,learner,true),steps,winningBuilds,turn:session.state.game.turn,
   ...(pending?{actor:pending.actor,obs:pending.obs,features:pending.features,teacher:pending.teacher,actions:pending.actions}:{}),
   ...(truncated?{bootstrapObs:encode(catanView(session,learner),[{type:'END_TURN'}]).obs}:{}),
-  ...(terminated||truncated?{finalScores:session.state.game.finalScores}:{} )};
+  ...(terminated||truncated?{finalScores:session.state.game.finalScores,diagnostics:{...diagnostics,
+   longestRoad:session.state.game.longestRoad?.playerId===learner,
+   largestArmy:session.state.game.largestArmy?.playerId===learner}}:{})};
 }
 function reset(input){
  options={maxActions:2500,playerCount:3,seat:0,randomBoard:true,friendlyRobber:true,featureSchema:FEATURE_SCHEMA,frozenSeats:[],guardedSeats:[],...input};
@@ -60,6 +83,7 @@ function reset(input){
  if(!Array.isArray(options.guardedSeats)||options.guardedSeats.some(seat=>seat!==options.seat&&!options.frozenSeats.includes(seat)))
   throw Error('Invalid guarded policy seats');
  learner='p'+options.seat;memory=new Map();steps=0;winningBuilds=0;
+ diagnostics={discards:0,cardsDiscarded:0,contestedTargetsLost:0,goalSwitches:0,unavailableGoalSwitches:0};settlementTarget=null;
  entropy=createEntropy({rngState:options.seed,idCounter:0},'rl-'+options.seed,0);
  const scenario=generateScenario(options.randomBoard?'random-island':'classic',entropy.randomInt);
  const seats=Array.from({length:options.playerCount},(_,i)=>({id:'p'+i,name:'Synthetic seat '+i,kind:'human',level:'standard'}));

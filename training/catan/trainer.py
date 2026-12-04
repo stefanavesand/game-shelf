@@ -233,14 +233,19 @@ class TrainingRun:
             self.frozen_model.load_state_dict(self.bc_model_state)
         return self.frozen_model
 
-    def fork_reward_trial(self, checkpoint, weight, board_seed_start):
-        if not np.isfinite(weight) or not 0 <= weight <= 0.1:
+    def fork_v3_trial(self, checkpoint, board_seed_start, *, weight=None, standard_mix=None):
+        if (weight is None) == (standard_mix is None):
+            raise ValueError('Choose a reward or an opponent trial.')
+        if weight is not None and (not np.isfinite(weight) or not 0 <= weight <= 0.1):
             raise ValueError('VP potential weight must be between 0 and 0.1.')
         if not 1_000_000 <= board_seed_start < 2_000_000:
             raise ValueError('Training board seed must be in the reserved PPO range.')
         data = torch.load(checkpoint, map_location='cpu', weights_only=False)
         source = data['source']
         allowed = {'training/catan/run.py', 'training/catan/trainer.py'}
+        bridge = 'training/catan/bridge.mjs'
+        if source['files'].get(bridge) == '3beb34a978d73ea8d5afc1161e053d1dbb096a31048dd86e6b58d1e4e35fbd95':
+            allowed.add(bridge)  # The bridge revision adds terminal diagnostics only.
         changed = {path for path in source['files'].keys() | self.source['files'].keys()
                    if source['files'].get(path) != self.source['files'].get(path)}
         inputs = data['ppo_inputs'] or {}
@@ -252,10 +257,17 @@ class TrainingRun:
             raise ValueError('Expected a compatible v3 snapshot-pool checkpoint.')
         self._restore(data)
         self.training_game = 0
-        self.ppo_inputs = dict(inputs, board_seed_start=board_seed_start, reward_trial=dict(
+        metadata = dict(
             parent_checkpoint_sha256=digest(checkpoint), parent_source_sha256=source['sha256'],
             parent_source_commit=source['commit'], parent_updates=len(self.history),
-            vp_potential_weight=weight, opponent_updates=sorted(self.snapshots)))
+            opponent_updates=sorted(self.snapshots))
+        self.ppo_inputs = dict(inputs, board_seed_start=board_seed_start)
+        self.ppo_inputs.pop('reward_trial', None)
+        self.ppo_inputs.pop('opponent_trial', None)
+        if weight is not None:
+            self.ppo_inputs['reward_trial'] = dict(metadata, vp_potential_weight=weight)
+        else:
+            self.ppo_inputs['opponent_trial'] = dict(metadata, standard_mix=standard_mix)
         self.save()
 
     def opponent_policy(self, actor):
@@ -292,11 +304,14 @@ class TrainingRun:
         self.frozen_seats = opponents[:frozen_count]
         self.opponent_updates = {}
         if lineup == 'snapshot-pool' and self.snapshots:
-            trial = inputs.get('reward_trial')
+            trial = inputs.get('opponent_trial') or inputs.get('reward_trial')
             updates = trial['opponent_updates'] if trial else sorted(self.snapshots)
             # Use a recent or older snapshot in one seat and keep the rest on shipped v2.
             snapshot = updates[-1] if (game // count) % 2 == 0 else updates[0]
             self.opponent_updates[opponents[0]] = snapshot
+            if (inputs.get('opponent_trial', {}).get('standard_mix')
+                    and (game // (2 * count)) % 2 == 1):
+                self.frozen_seats.remove(opponents[1])
         board_seed = inputs.get('board_seed_start', 1_000_000) + game
         if board_seed >= 2_000_000:
             raise ValueError('PPO exhausted its reserved board seed range.')
@@ -308,7 +323,8 @@ class TrainingRun:
         self.completed_games.append({**{k: state[k] for k in ('reward', 'terminated', 'truncated', 'score', 'steps')},
                                      'frozen_opponents': len(self.frozen_seats),
                                      'snapshot_opponents': dict(self.opponent_updates),
-                                     'winning_builds': state['winningBuilds']})
+                                     'winning_builds': state['winningBuilds'],
+                                     'diagnostics': state['diagnostics']})
 
     def train(self, updates=None):
         cfg = self.cfg
@@ -499,7 +515,8 @@ class TrainingRun:
                         rows.append(dict(seed=int(seed), seat=seat, policy=policy,
                             terminated=state['terminated'], truncated=state['truncated'],
                             win=int(state['reward']==1), score=state['score'], steps=state['steps'],
-                            actions=dict(counts), winning_builds=state['winningBuilds']))
+                            actions=dict(counts), winning_builds=state['winningBuilds'],
+                            diagnostics=state['diagnostics']))
         finally:
             self.model.load_state_dict(trained)
             evaluation.close()

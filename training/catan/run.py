@@ -14,7 +14,8 @@ from .source import HERE, ROOT
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
-    for name in ('train', 'fork-self-play', 'fork-reward-trial', 'resume', 'evaluate', 'export', 'publish', 'import-legacy'):
+    trials = ('fork-reward-trial', 'fork-opponent-trial')
+    for name in ('train', 'fork-self-play', *trials, 'resume', 'evaluate', 'export', 'publish', 'import-legacy'):
         command = commands.add_parser(name)
         command.add_argument('--run-dir', type=Path, default=HERE / 'runs/local')
         command.add_argument('--device', choices=['cpu', 'mps'], default='cpu')
@@ -33,12 +34,15 @@ def main(argv=None):
             lineup.add_argument('--opponents', choices=['fixed-v2', 'snapshot-pool'], help='Use the v3 winning-build gate and alternate opponent policy')
             command.add_argument('--board-seed-start', type=int, default=1_000_000)
             command.add_argument('--bundle-dir', type=Path, help='Separate export directory under training/catan/models')
-        if name == 'fork-reward-trial':
+        if name in trials:
             command.add_argument('--checkpoint', type=Path, required=True, help='Trusted parent v3 checkpoint')
             command.add_argument('--board-seed-start', type=int, required=True)
-            command.add_argument('--vp-weight', type=float, required=True)
             command.add_argument('--bundle-dir', type=Path, required=True)
-        if name in ('train', 'fork-self-play', 'fork-reward-trial', 'resume'):
+            if name == 'fork-reward-trial':
+                command.add_argument('--vp-weight', type=float, required=True)
+            else:
+                command.add_argument('--standard-mix', action='store_true')
+        if name in ('train', 'fork-self-play', *trials, 'resume'):
             command.add_argument('--updates', type=int)
         if name == 'evaluate':
             command.add_argument('--seed-start', type=int, default=3_000_000)
@@ -84,7 +88,7 @@ def main(argv=None):
         # Trusted local pickle only; see README.
         data = torch.load(args.checkpoint, map_location='cpu', weights_only=False)
         cfg = configuration(data['config'])
-    elif args.command == 'fork-reward-trial':
+    elif args.command in trials:
         if (run_dir / 'latest.pt').exists():
             raise FileExistsError('Run already exists. Use resume or another --run-dir.')
         cfg = configuration(json.loads(args.checkpoint.with_name('run.json').read_text())['config'])
@@ -108,8 +112,9 @@ def main(argv=None):
             run.train(args.updates)
         elif args.command == 'import-legacy':
             run.import_legacy(args.checkpoint)
-        elif args.command == 'fork-reward-trial':
-            run.fork_reward_trial(args.checkpoint, args.vp_weight, args.board_seed_start)
+        elif args.command in trials:
+            run.fork_v3_trial(args.checkpoint, args.board_seed_start, weight=getattr(args, 'vp_weight', None),
+                              standard_mix=getattr(args, 'standard_mix', None))
             run.train(args.updates)
         else:
             run.load()

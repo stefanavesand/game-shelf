@@ -20,6 +20,8 @@ def evaluate_block(work_dir, settings, seeds, options):
     try:
         torch.set_num_threads(1)
         run.load()
+        if not options['include_imitation'] and not run.history:
+            raise ValueError('PPO-only evaluation requires a checkpoint with PPO updates.')
         return run.evaluate(seeds, **options)
     finally:
         run.close()
@@ -33,6 +35,7 @@ def main():
     parser.add_argument('--workers', required=True, type=int)
     parser.add_argument('--opponents', choices=['standard', 'v2'], default='standard')
     parser.add_argument('--include-guarded-parent', action='store_true')
+    parser.add_argument('--ppo-only', action='store_true', help='Evaluate the PPO checkpoint without baseline policy rows')
     parser.add_argument('--player-count', type=int, choices=[3, 4])
     parser.add_argument('--random-board', action=argparse.BooleanOptionalAction)
     parser.add_argument('--output', type=Path, help='Default is evaluation.json in the run directory')
@@ -48,7 +51,8 @@ def main():
     settings = json.loads((args.run_dir / 'run.json').read_text())['config']
     seeds = range(args.seed_start, args.seed_start + args.seed_count)
     options = dict(opponents=args.opponents, include_guarded_parent=args.include_guarded_parent,
-                   player_count=args.player_count, random_board=args.random_board)
+                   player_count=args.player_count, random_board=args.random_board,
+                   include_imitation=not args.ppo_only, include_standard=not args.ppo_only)
     with TemporaryDirectory(prefix='catan-evaluation-') as temporary:
         root = Path(temporary)
         snapshot = root / 'latest.pt'
