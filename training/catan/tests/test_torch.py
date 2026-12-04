@@ -58,5 +58,19 @@ class TorchTests(unittest.TestCase):
         self.assertAlmostEqual(float(values[1]), .7, places=6)
 
 
+    def test_vp_reward_preserves_terminal_objective_and_bootstraps_cutoff(self):
+        from training.catan.trainer import transition_reward
+        start = dict(score=4)
+        next_position = dict(score=5, reward=0, terminated=False, truncated=False)
+        win = dict(score=10, reward=1, terminated=True, truncated=False)
+        cutoff = dict(next_position, truncated=True)
+        gamma, weight = .995, .02
+        first = transition_reward(start, next_position, gamma, weight)
+        last = transition_reward(next_position, win, gamma, weight)
+        self.assertAlmostEqual(first + gamma * last, gamma - weight * start['score'])
+        self.assertEqual(transition_reward(start, win, gamma, 0), 1)
+        self.assertEqual(transition_reward(start, cutoff, gamma, weight), first)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -233,6 +233,31 @@ class TrainingRun:
             self.frozen_model.load_state_dict(self.bc_model_state)
         return self.frozen_model
 
+    def fork_reward_trial(self, checkpoint, weight, board_seed_start):
+        if not np.isfinite(weight) or not 0 <= weight <= 0.1:
+            raise ValueError('VP potential weight must be between 0 and 0.1.')
+        if not 1_000_000 <= board_seed_start < 2_000_000:
+            raise ValueError('Training board seed must be in the reserved PPO range.')
+        data = torch.load(checkpoint, map_location='cpu', weights_only=False)
+        source = data['source']
+        allowed = {'training/catan/run.py', 'training/catan/trainer.py'}
+        changed = {path for path in source['files'].keys() | self.source['files'].keys()
+                   if source['files'].get(path) != self.source['files'].get(path)}
+        inputs = data['ppo_inputs'] or {}
+        if (data.get('schema_version') != 2 or changed - allowed
+                or configuration(data['config']) != self.cfg
+                or (data['obs_dim'], data['action_dim']) != (self.obs_dim, self.action_dim)
+                or inputs.get('policy_gate') != 'immediate-economic-win-v3'
+                or inputs.get('opponent_schedule') != 'snapshot-pool' or not data['snapshots']):
+            raise ValueError('Expected a compatible v3 snapshot-pool checkpoint.')
+        self._restore(data)
+        self.training_game = 0
+        self.ppo_inputs = dict(inputs, board_seed_start=board_seed_start, reward_trial=dict(
+            parent_checkpoint_sha256=digest(checkpoint), parent_source_sha256=source['sha256'],
+            parent_source_commit=source['commit'], parent_updates=len(self.history),
+            vp_potential_weight=weight, opponent_updates=sorted(self.snapshots)))
+        self.save()
+
     def opponent_policy(self, actor):
         update = self.opponent_updates.get(int(actor[1:]))
         if update is None:
@@ -267,7 +292,8 @@ class TrainingRun:
         self.frozen_seats = opponents[:frozen_count]
         self.opponent_updates = {}
         if lineup == 'snapshot-pool' and self.snapshots:
-            updates = sorted(self.snapshots)
+            trial = inputs.get('reward_trial')
+            updates = trial['opponent_updates'] if trial else sorted(self.snapshots)
             # Use a recent or older snapshot in one seat and keep the rest on shipped v2.
             snapshot = updates[-1] if (game // count) % 2 == 0 else updates[0]
             self.opponent_updates[opponents[0]] = snapshot
@@ -286,6 +312,7 @@ class TrainingRun:
 
     def train(self, updates=None):
         cfg = self.cfg
+        weight = (self.ppo_inputs or {}).get('reward_trial', {}).get('vp_potential_weight', 0)
         for _ in trange(cfg['ppo_updates'] if updates is None else updates, desc='PPO updates'):
             started = time.perf_counter()
             if self.state is None:
@@ -299,7 +326,7 @@ class TrainingRun:
                 self.action_counts[self.state['actions'][index]['type']] += 1
                 nxt = self.advance_frozen(self.sim.step(index))
                 transitions.append(dict(obs=self.state['obs'], features=self.state['features'],
-                    action=index, old_logp=logp, value=value, reward=nxt['reward'],
+                    action=index, old_logp=logp, value=value, reward=transition_reward(self.state, nxt, cfg['gamma'], weight),
                     next_value=self.value_of(nxt), done=nxt['done']))
                 self.state = nxt
                 if nxt['done']:
@@ -481,6 +508,13 @@ class TrainingRun:
             status='evaluated', promotion_status='experimental_not_promoted', rows=rows)
         write_json(self.run_dir / 'evaluation.json', report)
         return report
+
+
+def transition_reward(previous, current, gamma, vp_weight):
+    if not vp_weight:
+        return current['reward']
+    next_score = 0 if current['terminated'] else current['score']
+    return current['reward'] + vp_weight * (gamma * next_score - previous['score'])
 
 
 def advantages_for(rows, gamma, gae_lambda):
