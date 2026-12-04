@@ -173,3 +173,26 @@ Random Island boards (seeds 3001620–3001627, 72 games including all controls a
 seat rotations) took 422.2 seconds with one worker, 129.8 seconds with four, and
 89.5 seconds with eight. All three reports were byte-for-byte identical. This
 benchmark measures evaluation throughput.
+
+## Paired VP reward trial
+
+Start both arms from the same trusted v3 snapshot-pool checkpoint and use the
+same fresh training seed range. The fork preserves the optimizer, sampler
+state and saved opponents. Each arm uses the original frozen snapshot pool
+throughout the trial.
+
+```sh
+python -m training.catan.run fork-reward-trial \
+  --checkpoint /path/to/parent/latest.pt --board-seed-start 1240000 \
+  --vp-weight 0.02 --updates 8 --run-dir training/catan/runs/vp-trial/shaped \
+  --bundle-dir training/catan/models/.export-vp-shaped
+```
+
+Use weight zero and separate run and bundle directories for the outcome-only
+control. At each learner transition, the shaped arm adds the discounted next
+VP potential minus the current VP potential to the outcome reward. The
+potential is the configured weight times the learner's own VP. A true
+terminal state has zero potential, so the shaping terms telescope and
+preserve the discounted terminal objective up to the starting potential.
+A capped position keeps its potential and is bootstrapped. Compare arms by
+win rate on fresh, seat-rotated boards against both Standard and shipped v2.

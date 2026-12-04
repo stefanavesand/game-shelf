@@ -143,3 +143,32 @@ Reproduce the v3 browser weights from the pinned export:
 git show 0a3f6a6:training/catan/models/candidate/model.onnx > /tmp/experimental-solo-v3.onnx
 .venv/bin/python -m training.catan.export_browser_weights /tmp/experimental-solo-v3.onnx play/bots/experimental/solo-v3.bin --version v3
 ```
+
+### Paired victory-point reward trial
+
+Both arms resumed the original 2,048-decision v3 checkpoint on the M4 Max CPU.
+Each added eight PPO updates and 2,048 learner decisions. The arms shared the
+optimizer and sampler starting state, seat rotation, training seed start
+1240000, and a frozen opponent pool from v3 updates 4 and 8. The control kept
+the outcome-only reward. The shaped arm used a potential of 0.02 times the
+learner's own VP, with zero potential at a true terminal state. Each arm
+completed 56 games with zero cutoffs. The control won 15 training games and
+the shaped arm won 12.
+
+All three checkpoints played each seat on 12 fresh three-player Random
+Island boards (seeds 3001900–3001911) against two opponents of the listed
+policy. All evaluated games completed.
+
+| Tracked policy | Against shipped v2 opponents | Against Standard opponents |
+|---|---:|---:|
+| Original v3 | 17/36 wins, 8.42 VP | 11/36 wins, 7.92 VP |
+| Outcome-only control | 13/36 wins, 8.08 VP | 9/36 wins, 7.67 VP |
+| VP-shaped trial | 12/36 wins, 7.97 VP | 9/36 wins, 7.44 VP |
+
+Versus the control, the shaped arm's paired win-rate difference was −2.8
+percentage points against v2 (descriptive board-bootstrap 95% interval
+−13.9 to +8.3) and 0.0 against Standard (−8.3 to +8.3). This single training
+pair provides no evidence of improvement from this reward at the tested
+weight. The original v3 remains the training reference. The experimental
+bundle archives the shaped policy and all three checkpoints' evaluation
+reports. The browser continues to use its pinned Model v3 playtest weights.
