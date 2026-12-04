@@ -149,3 +149,27 @@ Use `--standard-only` for the fixed-Standard control. Pair it with a mixed-oppon
 To compare exploration schedules, keep seeds, budget and parent fixed and vary `entropy_start` and `entropy_end`. Training metrics record action counts, sampled policy entropy, KL from the frozen parent, and completed/capped games. Ordinary `evaluate` measures the parent and updated model using greedy actions against Standard on fresh boards.
 
 For outcome-only v3 runs, append `--opponents fixed-v2` or `--opponents snapshot-pool` to `fork-self-play`. Both enable the versioned immediate-win gate. The snapshot pool saves frozen learner weights every four updates and alternates older and recent snapshots against the learner. Shipped v2 opponents retain the original gate. See the [v3 training and evaluation plan](../../docs/EXPERIMENTAL_SOLO_BOT.md#v3-outcome-only-training-plan).
+
+## Parallel CPU evaluation
+
+Split a held-out evaluation across independent CPU workers. Each worker uses one
+PyTorch thread and plays every seat rotation on the boards assigned to it.
+
+```sh
+python -m training.catan.parallel_evaluate \
+  --run-dir training/catan/runs/local \
+  --seed-start 3001700 --seed-count 24 --workers 8
+```
+
+The command writes the standard `evaluation.json` report for the exact checkpoint
+after all workers finish. Use `--output` to save a comparison separately. Use
+`--opponents v2` on v3 runs to evaluate against the frozen imitation parent, and
+`--include-guarded-parent` to add the immediate-win guard control. Set
+`--player-count 4`, `--random-board` or `--no-random-board` to override the run
+settings. Publish the report and candidate with the existing `publish` command.
+
+On the 16-core M4 Max, evaluating the v3 candidate against Standard on eight
+Random Island boards (seeds 3001620–3001627, 72 games including all controls and
+seat rotations) took 422.2 seconds with one worker, 129.8 seconds with four, and
+89.5 seconds with eight. All three reports were byte-for-byte identical. This
+benchmark measures evaluation throughput.
