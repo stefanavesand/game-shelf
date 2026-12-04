@@ -72,10 +72,10 @@
       "training/catan/winning-action.js": "c01824e9689bc98b33ff0f0c55b97f8f01704530129f0d703edd38ab153f9f2a"
     },
     "sha256": "2295e4093a2fde70f9be2c2d87bd511b9897baca25bc0264a491e8e9a4ec7c73",
-    "commit": "871a7175c430e1c5fc7f9ee47aacbd988a6a2dd4"
+    "commit": "b7d8a9a21434224514f36819d060fe045a711d19"
   },
-  "checkpoint_sha256": "bee91fc5b51f95ba267a0bdedc4a012720d82911da636095116a0922b1d23342",
-  "run_directory": "training/catan/runs/v3/snapshot-pool-2-checkpoint-8",
+  "checkpoint_sha256": "edd78195973c054bdeb1049ebc9939347ef81702a95bd1d50ba4da99f991a345",
+  "run_directory": "training/catan/runs/v3/continued-checkpoint-16",
   "runtime_versions": {
     "python": "3.12.14",
     "architecture": "arm64",
@@ -98,48 +98,48 @@
   "policy_gate": "Take an immediate winning build; otherwise use the inherited Standard economic gate.",
   "fallback": "Standard: experiments/bots/strategy-on.json",
   "training_summary": {
-    "updates": 8,
-    "completed_games": 57,
+    "updates": 16,
+    "completed_games": 115,
     "truncations": 0,
     "learned_actions": {
-      "END_TURN": 1146,
-      "BUILD_ROAD": 226,
-      "BANK_TRADE": 389,
-      "BUILD_SETTLEMENT": 131,
-      "BUILD_CITY": 156
+      "END_TURN": 2288,
+      "BUILD_ROAD": 435,
+      "BANK_TRADE": 802,
+      "BUILD_SETTLEMENT": 249,
+      "BUILD_CITY": 322
     },
-    "games_with_snapshot_opponents": 28,
-    "winning_builds": 21,
-    "frozen_opponent_decisions": 4107,
+    "games_with_snapshot_opponents": 86,
+    "winning_builds": 39,
+    "frozen_opponent_decisions": 8223,
     "games_by_frozen_opponent_count": {
-      "2": 57
+      "2": 115
     },
     "last_update": {
-      "update": 8,
-      "loss": 0.060771320131607354,
-      "entropy": 0.22452623723074794,
-      "value_loss": 0.1403841160936281,
-      "approx_kl": 0.0076551216203597505,
-      "clip_fraction": 0.0458984375,
-      "entropy_coef": 0.0031333333333333335,
-      "decisions_per_second": 3.635473760743392,
-      "completed_games": 57,
+      "update": 16,
+      "loss": 0.05186629825766431,
+      "entropy": 0.28903118800371885,
+      "value_loss": 0.1132792544667609,
+      "approx_kl": 0.0051290076151957464,
+      "clip_fraction": 0.037109375,
+      "entropy_coef": 0.001,
+      "decisions_per_second": 6.146858522705812,
+      "completed_games": 115,
       "truncations": 0,
-      "kl_from_parent": 0.11908619105815887
+      "kl_from_parent": 0.2176438271999359
     }
   },
   "files": {
     "evaluation.json": {
-      "sha256": "5c0ab9a1bae6b240f2f7977668335bfb14f05070b9d1c507f7f57ea6ee37ea67",
-      "bytes": 450183
+      "sha256": "4a76f539ba406b00346a74e6c3fb55ed2086d059d575978615d23e8bb56abd1c",
+      "bytes": 87912
     },
     "model.onnx": {
-      "sha256": "45499a591de1c5115de9158c76db102a4ca3500871b5bd4aa323ea00ef0e94fe",
+      "sha256": "d54c0dc33b8407578aa217541e7723027f577fb5d5ae5a85ae6cb57a2b35bf4b",
       "bytes": 877663
     },
     "parity-fixtures.json": {
-      "sha256": "e37a0d881aa9bb9609bdcad539115223f8dbed2135ffc4d6cc130c7313d1eb52",
-      "bytes": 704995
+      "sha256": "5f92af9aeb05e89a29c3cf634abe5b2bcacf13e9d74d74987868d834117503bb",
+      "bytes": 704966
     }
   },
   "ppo_inputs": {
