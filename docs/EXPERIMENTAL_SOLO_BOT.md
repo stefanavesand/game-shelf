@@ -89,3 +89,18 @@ git show a455393:training/catan/models/candidate/model.onnx > /tmp/experimental-
 Use board seeds from 1000000–1999999 for training. Checkpoint selection uses 3001300–3001307 and confirmation uses 3001400–3001423. These are disjoint from earlier published comparisons. If the pool wins across training seeds, expand the opponent pool. If both arms stall, compare one position-based reward change against the outcome-only control. If late-game goal choices remain the limiting factor, test learned goal ranking separately.
 
 **Handoff.** Publish the selected experimental ONNX, exact checkpoint evaluation and parity fixtures. Keep the installed mixed mode on v2 during training. Track strength and device follow-ups under BOT-VALIDATION-01 and BOT-14.
+
+### V3 first outcome-only experiment results
+
+The six full-budget runs used 24,576 learner decisions across 680 completed games, with zero truncations. The snapshot-pool runs included 252 games against a frozen v3 copy. Both arms trained with game outcomes and used the same winning-build gate. The new training used no imitation labels. The 1,024-decision checkpoints scored identically within each pair because the snapshot pool entered after that checkpoint. On the fixed eight selection boards, snapshot-pool checkpoints won 28/72 versus fixed-v2 checkpoints' 24/72 at 2,048 decisions, and 30/72 versus 25/72 at 4,096. The selected checkpoint used the snapshot pool, RNG seed 20261204 and 2,048 learner decisions. It finished 57 training games, including 28 with a frozen v3 opponent.
+
+| Tracked policy | Against shipped v2 opponents | Against Standard opponents |
+|---|---:|---:|
+| Shipped v2 | 48/144 wins, 8.07 VP | 40/144 wins, 7.47 VP |
+| V2 with winning-build safeguard | 58/144 wins, 8.13 VP | 47/144 wins, 7.55 VP |
+| V3 candidate | 68/144 wins, 8.16 VP | 46/144 wins, 7.55 VP |
+| Standard control | — | 48/144 wins, 7.68 VP |
+
+Confirmation pooled the original 24 boards and a 24-board extension, seeds 3001400–3001447, using the same checkpoint throughout. On paired board resamples, the v3 win-rate gain against v2 opponents was 13.9 percentage points versus shipped v2 (descriptive 95% interval +7.6 to +20.8) and 6.9 points versus safeguarded v2 (+1.4 to +12.5). Against Standard opponents, v3 improved 4.2 points over shipped v2 (−0.7 to +9.0), which met the planned five-point noninferiority margin. The interval is descriptive because confirmation expanded after the first cohort.
+
+On four separate Classic boards, v3 won 6/12 against Standard opponents, versus 4/12 for shipped v2 and 8/12 for safeguarded v2. On four separate four-player Random Island boards it won 2/16, the same as shipped v2 and one fewer than safeguarded v2. These small checks establish execution across the supported formats and leave comparative strength there uncertain. All evaluation games completed. The selected model is a research candidate. Mixed Solo still uses the shipped v2 policy.
