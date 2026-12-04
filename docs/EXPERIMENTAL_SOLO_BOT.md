@@ -172,3 +172,37 @@ pair provides no evidence of improvement from this reward at the tested
 weight. The original v3 remains the training reference. The experimental
 bundle archives the shaped policy and all three checkpoints' evaluation
 reports. The browser continues to use its pinned Model v3 playtest weights.
+
+### Paired Standard-opponent trial
+
+Both arms resumed original v3 on the M4 Max CPU with the same optimizer,
+sampler state, outcome reward, board seed start 1250000, and fixed v3
+snapshots from updates 4 and 8. The control kept shipped v2 in the remaining
+opponent seat. The treatment replaced that seat with Standard in half the
+scheduled games. Each arm ran eight updates and 2,048 learner decisions.
+The control completed 55 games. The treatment completed 59, including
+29 with Standard. No training games truncated.
+
+Each checkpoint was evaluated on all three seats of 24 fresh Random Island
+boards (3002000–3002023) against two opponents of the listed policy. The
+original v3 reference reused the exact parent weights, verified tensor by
+tensor. All 432 checkpoint evaluation games completed.
+
+| Tracked policy | Against shipped v2 opponents | Against Standard opponents |
+|---|---:|---:|
+| Original v3 | 35/72 wins, 8.46 VP | 18/72 wins, 7.60 VP |
+| Original-pool control | 34/72 wins, 8.33 VP | 20/72 wins, 7.51 VP |
+| Pool with Standard | 31/72 wins, 8.18 VP | 21/72 wins, 7.54 VP |
+
+The mixed arm gained 1.4 percentage points versus the control against
+Standard (descriptive paired board-bootstrap 95% interval −6.9 to +11.1)
+and lost 4.2 points against shipped v2 (−13.9 to +5.6). This single training
+pair provides no evidence of a reliable improvement across both matchups.
+
+The original v3 held Longest Road at the finish in 49 of 53 wins and two of
+91 losses across the two lineups. It held Largest Army in three games.
+Discards and goal changes were frequent in both wins and losses. These are
+game-level associations. They leave open whether the planner should pursue
+Longest Road earlier or choose a different scoring route when it falls
+behind. The experimental bundle archives the mixed arm and all three
+evaluation reports. The PWA uses its pinned playtest weights.

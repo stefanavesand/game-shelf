@@ -136,6 +136,20 @@ class BridgeTests(unittest.TestCase):
             finally:
                 sim.close()
 
+    def test_terminal_diagnostics_count_planner_goal_changes_and_discards(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sim = Simulator(configuration(), temp)
+            try:
+                state = sim.reset(42, maxActions=140)
+                while not state['done']:
+                    state = sim.step(state['teacher'])
+                metrics = state['diagnostics']
+                self.assertEqual(metrics['goalSwitches'], 2)
+                self.assertEqual(metrics['discards'], 1)
+                self.assertEqual(metrics['cardsDiscarded'], 4)
+            finally:
+                sim.close()
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -196,3 +196,20 @@ terminal state has zero potential, so the shaping terms telescope and
 preserve the discounted terminal objective up to the starting potential.
 A capped position keeps its potential and is bootstrapped. Compare arms by
 win rate on fresh, seat-rotated boards against both Standard and shipped v2.
+
+## Paired opponent trial
+
+Use `fork-opponent-trial` with the same parent checkpoint, board seed start,
+update count and device in both arms. Use distinct run and bundle directories.
+Add `--standard-mix` in the treatment arm. In alternating two-block groups
+of seat rotations, Standard replaces one shipped-v2 opponent. The learner
+keeps one frozen v3 snapshot opponent in each game, and both arms use
+outcome-only rewards. This schedule exposes each learner seat to both
+snapshot ages with and without Standard.
+
+Use `parallel_evaluate --ppo-only` to compare already selected PPO checkpoints
+without repeating the imitation and Standard control rows. Terminal reports
+include discarded cards, last selected settlement targets found unavailable after an opponent's
+settlement, planner goal changes, and award ownership at the finish. Goal
+changes can include completed plans. These counts describe the games and
+cannot isolate the cause of a win or loss.
