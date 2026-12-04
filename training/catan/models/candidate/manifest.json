@@ -7,7 +7,7 @@
   "config": {
     "feature_schema": "economic-goal-candidates-v2",
     "trade_head": true,
-    "seed": 20261203,
+    "seed": 20261204,
     "player_count": 3,
     "random_board": true,
     "friendly_robber": true,
@@ -15,8 +15,8 @@
     "demo_games": 64,
     "demo_validation_games": 12,
     "bc_epochs": 40,
-    "ppo_updates": 8,
-    "rollout_steps": 64,
+    "ppo_updates": 16,
+    "rollout_steps": 256,
     "ppo_epochs": 4,
     "minibatch": 32,
     "hidden": 128,
@@ -59,22 +59,23 @@
       "scripts/bots/shared-plan-policy.mjs": "eb9be0c749f6610fb79bd3adb1906effaa1dbf5ef00e6adb0b7fbf6d4f57e8f5",
       "scripts/bots/strategy-model.mjs": "5e63741ba46eefa08d303f3df6981fff0d08cd1b1b03f5c4ac98bd7b52bd1102",
       "scripts/bots/trade-policy.mjs": "db98ec879a2074d94e2b30c6eb6ddbf1d0aeda8adc6c528ef5d6907699c5defb",
-      "training/catan/artifacts.py": "25198d6f806bd199e38e85dab43fdc39798322da8a3bff03b82715b1ae5c539d",
-      "training/catan/bridge.mjs": "4e0e5671749c9331ded0992ca072204d18ee3c14564aecfbf992de90d74480ec",
+      "training/catan/artifacts.py": "b7565562afe3bc7c912dac620f3cd4872c6ed9be9772e0adc5ecb66f4c402de1",
+      "training/catan/bridge.mjs": "3beb34a978d73ea8d5afc1161e053d1dbb096a31048dd86e6b58d1e4e35fbd95",
       "training/catan/config.py": "0ff19d79ce728dc4c85f1f801f94dcb786af59a3298b360d4572de5a0b4036a6",
       "training/catan/features.js": "5b4d94492c23a8e2b572d55dfb7a80c11c5fdee3f674e540b15138fadde01e85",
       "training/catan/goal-features.js": "838543cdb3437ad34fa111ac59fcbfee78a33bc3d89aa116192c17f9214d6d22",
       "training/catan/model.py": "0086babb24101bf6a4f8515d107285d0e527cdc30a135eb92b0033ffad708a4a",
-      "training/catan/run.py": "7f42e6395d0aedb9793ae50621580ecd1a289ac5d45ceba9d668975cb2747ea7",
+      "training/catan/run.py": "f2fbbe90ab645c0b8361a9b7a720cedaf0e7964633c9f1dfcd0d529158fc7466",
       "training/catan/simulator.py": "83669ebb02d25ed52c9c46ea436414163e37ecc85990cfb04d3aaa253921ac98",
       "training/catan/source.py": "5eff8451e45da23055efbdb91036f84d0446623d9d77a84d90dba1d065bc7b3a",
-      "training/catan/trainer.py": "ab8bc8b9b511e58c4411dad2d9c3227f9b3d2f7a6c0f0a0b33d7a5d68d063355"
+      "training/catan/trainer.py": "28ed794898a5d66f2c85484e377c41fc84a9ab8bdc5f922321dc9732282a77fc",
+      "training/catan/winning-action.js": "c01824e9689bc98b33ff0f0c55b97f8f01704530129f0d703edd38ab153f9f2a"
     },
-    "sha256": "87a0521a62349f73d861a0650888e15d26d963040ff823c7146c6acee556dcef",
-    "commit": "fe7a48a1dd690ed0f49923429a1dc2727804419e"
+    "sha256": "2295e4093a2fde70f9be2c2d87bd511b9897baca25bc0264a491e8e9a4ec7c73",
+    "commit": "871a7175c430e1c5fc7f9ee47aacbd988a6a2dd4"
   },
-  "checkpoint_sha256": "017c00931100a1ca5b8bb6450c4e7744220905f206e525f510a4d81c3d27da14",
-  "run_directory": "training/catan/runs/opponent-control/standard-1",
+  "checkpoint_sha256": "bee91fc5b51f95ba267a0bdedc4a012720d82911da636095116a0922b1d23342",
+  "run_directory": "training/catan/runs/v3/snapshot-pool-2-checkpoint-8",
   "runtime_versions": {
     "python": "3.12.14",
     "architecture": "arm64",
@@ -94,57 +95,60 @@
     },
     "browser_verified": false
   },
-  "policy_gate": "Standard handles non-economic actions first; network ranks economic candidates",
+  "policy_gate": "Take an immediate winning build; otherwise use the inherited Standard economic gate.",
   "fallback": "Standard: experiments/bots/strategy-on.json",
   "training_summary": {
     "updates": 8,
-    "completed_games": 12,
+    "completed_games": 57,
     "truncations": 0,
     "learned_actions": {
-      "END_TURN": 278,
-      "BANK_TRADE": 113,
-      "BUILD_CITY": 43,
-      "BUILD_ROAD": 47,
-      "BUILD_SETTLEMENT": 31
+      "END_TURN": 1146,
+      "BUILD_ROAD": 226,
+      "BANK_TRADE": 389,
+      "BUILD_SETTLEMENT": 131,
+      "BUILD_CITY": 156
     },
-    "frozen_opponent_decisions": 0,
+    "games_with_snapshot_opponents": 28,
+    "winning_builds": 21,
+    "frozen_opponent_decisions": 4107,
     "games_by_frozen_opponent_count": {
-      "0": 12
+      "2": 57
     },
     "last_update": {
       "update": 8,
-      "loss": 0.18648238852620125,
-      "entropy": 0.2589879669249058,
-      "value_loss": 0.38842711597681046,
-      "approx_kl": 0.0011918585531418557,
-      "clip_fraction": 0.01953125,
-      "entropy_coef": 0.001,
-      "decisions_per_second": 5.028295636861331,
-      "completed_games": 12,
+      "loss": 0.060771320131607354,
+      "entropy": 0.22452623723074794,
+      "value_loss": 0.1403841160936281,
+      "approx_kl": 0.0076551216203597505,
+      "clip_fraction": 0.0458984375,
+      "entropy_coef": 0.0031333333333333335,
+      "decisions_per_second": 3.635473760743392,
+      "completed_games": 57,
       "truncations": 0,
-      "kl_from_parent": 0.1951785683631897
+      "kl_from_parent": 0.11908619105815887
     }
   },
   "files": {
     "evaluation.json": {
-      "sha256": "73cb505d5aaea27dd35c2486d1e4dc43e0e86ff15a09847e6a6d04da0033418e",
-      "bytes": 44780
+      "sha256": "5c0ab9a1bae6b240f2f7977668335bfb14f05070b9d1c507f7f57ea6ee37ea67",
+      "bytes": 450183
     },
     "model.onnx": {
-      "sha256": "f3d4ec002f7e0c9d8201ed406293a511708be28ff589a395b57c731775e083c9",
+      "sha256": "45499a591de1c5115de9158c76db102a4ca3500871b5bd4aa323ea00ef0e94fe",
       "bytes": 877663
     },
     "parity-fixtures.json": {
-      "sha256": "fb8027bc5c98d159ce4fddddf4d9e6201432ec829279674d7e03ef353236b66b",
-      "bytes": 704990
+      "sha256": "e37a0d881aa9bb9609bdcad539115223f8dbed2135ffc4d6cc130c7313d1eb52",
+      "bytes": 704995
     }
   },
   "ppo_inputs": {
     "checkpoint_sha256": "937734c89cc21f6f6e1f59d7fd2e44a91f4c41e0c794c0ae48aca6b435aef5ce",
     "source_sha256": "38376b2524a5f820b3fec015d2e05d99872cab117d7aa0412d889373bf2bc05e",
     "source_commit": "c83bf405dd8379585223c3912bce4f0ca7e07504",
-    "board_seed_start": 1010000,
-    "opponent_schedule": "standard-only"
+    "board_seed_start": 1220000,
+    "opponent_schedule": "snapshot-pool",
+    "policy_gate": "immediate-economic-win-v3"
   },
   "imitation_inputs": {
     "demonstrations_sha256": "4990112756cd79b10b48b6b09fa54d4f4a0670735a9a991ce9b1ff317d3b513e"
