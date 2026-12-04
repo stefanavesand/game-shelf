@@ -104,3 +104,27 @@ The six full-budget runs used 24,576 learner decisions across 680 completed game
 Confirmation pooled the original 24 boards and a 24-board extension, seeds 3001400–3001447, using the same checkpoint throughout. On paired board resamples, the v3 win-rate gain against v2 opponents was 13.9 percentage points versus shipped v2 (descriptive 95% interval +7.6 to +20.8) and 6.9 points versus safeguarded v2 (+1.4 to +12.5). Against Standard opponents, v3 improved 4.2 points over shipped v2 (−0.7 to +9.0), which met the planned five-point noninferiority margin. The interval is descriptive because confirmation expanded after the first cohort.
 
 On four separate Classic boards, v3 won 6/12 against Standard opponents, versus 4/12 for shipped v2 and 8/12 for safeguarded v2. On four separate four-player Random Island boards it won 2/16, the same as shipped v2 and one fewer than safeguarded v2. These small checks establish execution across the supported formats and leave comparative strength there uncertain. All evaluation games completed. The selected model is a research candidate. Mixed Solo still uses the shipped v2 policy.
+
+### V3 checkpoint continuation
+
+The M4 Max CPU resumed the selected 2,048-decision checkpoint from bundle commit
+`cddcc56` with its optimizer and frozen opponent pool. Eight more PPO updates
+added 2,048 learner decisions and 58 completed games, including 21 learner
+wins and zero truncations. Every completed game included a v3 snapshot in one
+opponent seat. The reward and winning-build gate were the same as in the
+original run.
+
+Both checkpoints played all three seats on 12 fresh Random Island boards
+(seeds 3001800–3001811). Each matchup used two opponents of the listed policy.
+All evaluation games finished.
+
+| Tracked policy | Against shipped v2 opponents | Against Standard opponents |
+|---|---:|---:|
+| Original v3, 2,048 decisions | 17/36 wins, 8.17 VP | 13/36 wins, 7.78 VP |
+| Continued v3, 4,096 decisions | 16/36 wins, 8.11 VP | 10/36 wins, 7.44 VP |
+
+The paired win-rate difference was −2.8 percentage points against v2
+(descriptive board-bootstrap 95% interval −13.9 to +8.3) and −8.3 points
+against Standard (−16.7 to 0.0). The 2,048-decision checkpoint remains the v3
+reference for future experiments. The continuation is archived as an
+experimental bundle with both matchup reports. Mixed Solo uses shipped v2.
