@@ -128,3 +128,18 @@ The paired win-rate difference was −2.8 percentage points against v2
 against Standard (−16.7 to 0.0). The 2,048-decision checkpoint remains the v3
 reference for future experiments. The continuation is archived as an
 experimental bundle with both matchup reports. Mixed Solo uses shipped v2.
+
+### Model v3 playtest in mixed Solo
+
+Release 0.15.12 adds **Standard + Model v3** to offline Solo. One bot uses the
+4,096-decision continuation from `0a3f6a6` and the other bot seats use Standard.
+The roster shows each bot's policy. The v3 browser policy uses the same winning-build
+guard as training, including wins by Longest Road. **Standard + Model v2** is still
+available for comparison, and saved games retain their model assignments.
+
+Reproduce the v3 browser weights from the pinned export:
+
+```sh
+git show 0a3f6a6:training/catan/models/candidate/model.onnx > /tmp/experimental-solo-v3.onnx
+.venv/bin/python -m training.catan.export_browser_weights /tmp/experimental-solo-v3.onnx play/bots/experimental/solo-v3.bin --version v3
+```

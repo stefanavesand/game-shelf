@@ -5,6 +5,7 @@ import {createEntropy} from '../../../play/catan/entropy.js';
 import {edgeKey, getHexEdges, getHexVertices} from '../../../play/catan/rules/geometry.js';
 import {updateScores} from '../../../play/catan/rules/scoring.js';
 import {winningBuild} from '../winning-action.js';
+import {CONTINUED_SOLO_MODEL, MIXED_SOLO_MODEL, experimentalAction} from '../../../play/bots/experimental/policy.js';
 
 function setup() {
   const id = 'winning-economics-fixture';
@@ -17,7 +18,7 @@ function setup() {
   return game;
 }
 
-test('a legal road can guarantee victory by claiming Longest Road', () => {
+test('a legal road can guarantee victory by claiming Longest Road', async () => {
   const game = setup();
   const state = game.state;
   const ring = getHexEdges({q: 0, r: 0});
@@ -29,6 +30,10 @@ test('a legal road can guarantee victory by claiming Longest Road', () => {
   const action = winningBuild(view);
   assert.equal(action?.type, 'BUILD_ROAD');
   assert.ok(view.choices.some(candidate => candidate.type === 'BUILD_ROAD' && edgeKey(candidate.edge) === edgeKey(action.edge)));
+  const standard = {type: 'BUY_DEVELOPMENT_CARD'};
+  const validate = () => assert.fail('winning build must come from the legal choices');
+  assert.deepEqual(await experimentalAction(view, standard, validate, {model: CONTINUED_SOLO_MODEL}), action);
+  assert.deepEqual(await experimentalAction(view, standard, validate, {model: MIXED_SOLO_MODEL}), standard);
   assert.equal(state.game.phase, 'main');
   assert.equal(state.board.roads.length, 4);
 });

@@ -1,12 +1,14 @@
 import {encode} from './features.js';
 import {encodeGoal} from './goal-features.js';
-import {EXPERIMENTAL_SOLO, MIXED_SOLO_MODEL} from './policy.js';
+import {CONTINUED_SOLO_MODEL, EXPERIMENTAL_SOLO, MIXED_SOLO_MODEL} from './policy.js';
 
 const models = {
   [EXPERIMENTAL_SOLO]: {file: './solo-v1.bin', encode, features: 153,
     sha256: '743ddd59d00aa535c78d3480edbe3eb3920f5f2a94f647d6c305e92a563bc3a8'},
   [MIXED_SOLO_MODEL]: {file: './solo-v2.bin', encode: encodeGoal, features: 184, tradeHead: true,
-    sha256: 'f4f233e0f68a336be339969d7c16b4062dbe5768fbdf2ae72b38d173a8781737'}
+    sha256: 'f4f233e0f68a336be339969d7c16b4062dbe5768fbdf2ae72b38d173a8781737'},
+  [CONTINUED_SOLO_MODEL]: {file: './solo-v3.bin', encode: encodeGoal, features: 184, tradeHead: true,
+    sha256: 'e180b85a391df345f0cc72d26ecdff8e7858f2094a087a30106da6b0d8aed70f'}
 };
 
 function readLayers(bytes, shapes) {

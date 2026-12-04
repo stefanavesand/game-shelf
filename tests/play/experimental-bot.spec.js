@@ -44,30 +44,32 @@ test('Experimental bot matches desktop ONNX logits and falls back when weights a
   }
 });
 
-test('Model v2 matches ONNX scores for goal-conditioned positions', async ({browser}) => {
-  const fixtures = JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/experimental-solo-v2-parity.json.gz', import.meta.url))));
-  const context = await browser.newContext();
-  try {
-    const page = await context.newPage();
-    await page.goto(root + '#home');
-    const actual = await page.evaluate(async rows => {
-      const {rankEconomics} = await import('./bots/experimental/inference.js');
-      return Promise.all(rows.map(({view, actions, goal}) =>
-        rankEconomics(view, actions, {model: 'experimental-solo-v2', goal})));
-    }, fixtures);
-    expect(fixtures.some(f => f.goal && f.actions.some(action => action.type === 'BANK_TRADE'))).toBe(true);
-    for (const [i, scores] of actual.entries()) {
-      const expected = fixtures[i].logits;
-      expect(scores).toHaveLength(expected.length);
-      for (const [j, value] of scores.entries()) {
-        expect(Math.abs(value - expected[j])).toBeLessThanOrEqual(0.0002 * (1 + Math.abs(expected[j])));
+for (const version of ['v2', 'v3']) {
+  test(`Model ${version} matches ONNX scores for goal-conditioned positions`, async ({browser}) => {
+    const fixtures = JSON.parse(gunzipSync(readFileSync(new URL(`../fixtures/experimental-solo-${version}-parity.json.gz`, import.meta.url))));
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(root + '#home');
+      const actual = await page.evaluate(async ({rows, model}) => {
+        const {rankEconomics} = await import('./bots/experimental/inference.js');
+        return Promise.all(rows.map(({view, actions, goal}) =>
+          rankEconomics(view, actions, {model, goal})));
+      }, {rows: fixtures, model: `experimental-solo-${version}`});
+      expect(fixtures.some(f => f.goal && f.actions.some(action => action.type === 'BANK_TRADE'))).toBe(true);
+      for (const [i, scores] of actual.entries()) {
+        const expected = fixtures[i].logits;
+        expect(scores).toHaveLength(expected.length);
+        for (const [j, value] of scores.entries()) {
+          expect(Math.abs(value - expected[j])).toBeLessThanOrEqual(0.0002 * (1 + Math.abs(expected[j])));
+        }
+        expect(scores.indexOf(Math.max(...scores))).toBe(expected.indexOf(Math.max(...expected)));
       }
-      expect(scores.indexOf(Math.max(...scores))).toBe(expected.indexOf(Math.max(...expected)));
+    } finally {
+      await context.close();
     }
-  } finally {
-    await context.close();
-  }
-});
+  });
+}
 
 test('Experimental is offered only for offline Solo and survives offline reload', async ({browser}) => {
   const context = await browser.newContext();
@@ -109,50 +111,52 @@ test('Experimental is offered only for offline Solo and survives offline reload'
   }
 });
 
-test('mixed Solo saves and displays one Model v2 bot alongside Standard bots', async ({browser}) => {
-  const context = await browser.newContext();
-  try {
-    await context.route(/^https:\/\//, route => route.abort());
-    const page = await context.newPage();
-    await page.goto(root + '#home');
-    await page.getByRole('button', {name: 'New game', exact: true}).click();
-    await expect(page.getByLabel('Bot level').locator('option[value=mixed]')).toHaveCount(0);
-    await page.getByLabel('Play mode').selectOption('solo');
-    await page.getByLabel('Game size').selectOption('4');
-    await page.getByLabel('Bot level').selectOption('mixed');
-    await page.getByRole('button', {name: 'Start solo game', exact: true}).click();
-    const roster = page.locator('.game-screen .players');
-    await expect(roster.getByText('Model v2', {exact: true})).toHaveCount(1);
-    await expect(roster.getByText('Standard', {exact: true})).toHaveCount(2);
-    const inspect = () => page.evaluate(async () => (await (await import('./session.js')).client.inspect()).packet);
-    const before = await inspect();
-    expect(before.experimentalBot).toBe('experimental-solo-v2');
-    expect(before.experimentalSeats).toHaveLength(1);
-    expect(before.members.filter(member => member.kind === 'bot')).toHaveLength(3);
-    await page.reload();
-    await expect(roster.getByText('Model v2', {exact: true})).toHaveCount(1);
-    const after = await inspect();
-    expect(after.roomId).toBe(before.roomId);
-    expect(after.experimentalSeats).toEqual(before.experimentalSeats);
-    await page.evaluate(async () => {
-      const {createLocalStorage} = await import('./local/client.js');
-      await navigator.locks.request('game-shelf-local-solo', async () => {
-        const storage = createLocalStorage({owner: () => 'alice'});
-        const library = await storage.load();
-        library.games[library.current].experimentalBot = 'experimental-solo-v1';
-        await storage.save(library);
+for (const [level, version] of [['mixed', 'v2'], ['mixed-v3', 'v3']]) {
+  test(`mixed Solo saves and displays one Model ${version} bot alongside Standard bots`, async ({browser}) => {
+    const context = await browser.newContext();
+    try {
+      await context.route(/^https:\/\//, route => route.abort());
+      const page = await context.newPage();
+      await page.goto(root + '#home');
+      await page.getByRole('button', {name: 'New game', exact: true}).click();
+      await expect(page.getByLabel('Bot level').locator(`option[value=${level}]`)).toHaveCount(0);
+      await page.getByLabel('Play mode').selectOption('solo');
+      await page.getByLabel('Game size').selectOption('4');
+      await page.getByLabel('Bot level').selectOption(level);
+      await page.getByRole('button', {name: 'Start solo game', exact: true}).click();
+      const roster = page.locator('.game-screen .players');
+      await expect(roster.getByText(`Model ${version}`, {exact: true})).toHaveCount(1);
+      await expect(roster.getByText('Standard', {exact: true})).toHaveCount(2);
+      const inspect = () => page.evaluate(async () => (await (await import('./session.js')).client.inspect()).packet);
+      const before = await inspect();
+      expect(before.experimentalBot).toBe(`experimental-solo-${version}`);
+      expect(before.experimentalSeats).toHaveLength(1);
+      expect(before.members.filter(member => member.kind === 'bot')).toHaveLength(3);
+      await page.reload();
+      await expect(roster.getByText(`Model ${version}`, {exact: true})).toHaveCount(1);
+      const after = await inspect();
+      expect(after.roomId).toBe(before.roomId);
+      expect(after.experimentalSeats).toEqual(before.experimentalSeats);
+      await page.evaluate(async () => {
+        const {createLocalStorage} = await import('./local/client.js');
+        await navigator.locks.request('game-shelf-local-solo', async () => {
+          const storage = createLocalStorage({owner: () => 'alice'});
+          const library = await storage.load();
+          library.games[library.current].experimentalBot = 'experimental-solo-v1';
+          await storage.save(library);
+        });
       });
-    });
-    await page.reload();
-    await expect(roster.getByText('Model v1', {exact: true})).toHaveCount(1);
-    await expect(roster.getByText('Standard', {exact: true})).toHaveCount(2);
-    expect((await inspect()).experimentalSeats).toEqual(before.experimentalSeats);
-  } finally {
-    await context.close();
-  }
-});
+      await page.reload();
+      await expect(roster.getByText('Model v1', {exact: true})).toHaveCount(1);
+      await expect(roster.getByText('Standard', {exact: true})).toHaveCount(2);
+      expect((await inspect()).experimentalSeats).toEqual(before.experimentalSeats);
+    } finally {
+      await context.close();
+    }
+  });
+}
 
-test('a mixed Solo game completes offline with the saved bot assignment', async ({browser}) => {
+test('a mixed Model v3 Solo game completes offline with the saved bot assignment', async ({browser}) => {
   test.setTimeout(120000);
   const context = await browser.newContext();
   try {
@@ -177,7 +181,7 @@ test('a mixed Solo game completes offline with the saved bot assignment', async 
         }
       };
       let client = createLocalClient(options);
-      let packet = await client.execute('create', {name: 'Human', botLevel: 'mixed'});
+      let packet = await client.execute('create', {name: 'Human', botLevel: 'mixed-v3'});
       const experimentalSeats = packet.experimentalSeats;
       let resumed = false;
       for (let step = 0; step < 1000 && packet.status !== 'ended'; step++) {
@@ -194,10 +198,10 @@ test('a mixed Solo game completes offline with the saved bot assignment', async 
         if (!resumed && packet.revision > 50) {
           client = createLocalClient(options);
           packet = await client.resume(packet.roomId, {botBudget: 0});
-          resumed = packet.experimentalBot === 'experimental-solo-v2' && experimentalSeats.length === 1 && packet.experimentalSeats.join() === experimentalSeats.join();
+          resumed = packet.experimentalBot === 'experimental-solo-v3' && experimentalSeats.length === 1 && packet.experimentalSeats.join() === experimentalSeats.join();
         }
       }
-      const modelFetches = performance.getEntriesByType('resource').filter(entry => entry.name.endsWith('/solo-v2.bin')).length;
+      const modelFetches = performance.getEntriesByType('resource').filter(entry => entry.name.endsWith('/solo-v3.bin')).length;
       return {status: packet.status, resumed, modelFetches};
     });
     expect(result).toEqual({status: 'ended', resumed: true, modelFetches: 1});

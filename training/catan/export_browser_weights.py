@@ -9,6 +9,7 @@ from onnx import numpy_helper
 PINNED_MODELS = {
     "v1": "a64a4b2f8fdf4bfed20128c52ba52c4250b5c0ca7ad4430a5b2f792f11062dc6",
     "v2": "13dfe811fe669d5d03094e0f2b998b107450f4c915cd2dacc1699706a5934eca",
+    "v3": "d54c0dc33b8407578aa217541e7723027f577fb5d5ae5a85ae6cb57a2b35bf4b",
 }
 
 
@@ -30,7 +31,7 @@ def main():
         tensors["encoder.0.weight"], tensors["encoder.0.bias"],
         tensors["encoder.2.weight"], tensors["encoder.2.bias"],
     ]
-    scorers = ("actor", "trade_actor") if args.version == "v2" else ("actor",)
+    scorers = ("actor", "trade_actor") if args.version in ("v2", "v3") else ("actor",)
     for scorer in scorers:
         for index in (0, 2):
             layer = f"{scorer}.{index}"
