@@ -4,9 +4,11 @@ An independent board-game collection, starting with a private Catan-style intern
 
 ## Local and online play
 
-Solo uses the PWA engine and works offline after verified installation. Friends uses the same engine with the relay. See [offline installation and verification](docs/OFFLINE_SOLO.md). Earlier managed-server descriptions below are historical migration context.
+[Open Catan](https://stefanavesand.github.io/game-shelf/play/). Start a three- or four-player offline Solo game or invite friends to an online lobby. Choose **Standard + Road Plan** in Solo to play with the learned bot alongside Standard bots. For installation, see the [offline play guide](docs/OFFLINE_SOLO.md).
 
-## Current status
+The [Catan bot handoff](docs/CATAN_BOT_HANDOFF.md) explains the shipped policy, its benchmark, and how to reproduce or extend it. See the [experiment record](docs/EXPERIMENTAL_SOLO_BOT.md) for research history.
+
+## Project history
 
 This public, independent repository starts with the agreed product baseline, migration inventory, backlog and UI concepts. The owner created the remote and explicitly chose public visibility on 2026-11-02. Public source visibility does not change the private, invitation-based MVP audience. It is not a fork. The original Catan client in play/ now connects to the existing managed game authority for real internet games. Rule-engine source, managed backend reproducibility and installed-PWA cutover have not yet been migrated. The separate prototype/ review remains scripted. This is an early browser playtest, not an MVP release.
 

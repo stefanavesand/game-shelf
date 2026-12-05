@@ -71,90 +71,68 @@ for (const version of ['v2', 'v3']) {
   });
 }
 
-test('Experimental is offered only for offline Solo and survives offline reload', async ({browser}) => {
+test('new games offer Road Plan only in offline Solo and hide test options', async ({page}) => {
+  await page.goto(root + '#home');
+  await page.getByRole('button', {name: 'New game', exact: true}).click();
+  const mode = page.getByLabel('Play mode', {exact: true});
+  const level = page.getByLabel('Bot level', {exact: true});
+  expect(await mode.locator('option').evaluateAll(options => options.map(option => option.value))).toEqual(['friends', 'solo']);
+  expect(await level.locator('option').evaluateAll(options => options.map(option => option.value))).toEqual(['easy', 'standard', 'hard']);
+  await mode.selectOption('solo');
+  expect(await level.locator('option').evaluateAll(options => options.map(option => option.value))).toEqual(['easy', 'standard', 'hard', 'mixed-road']);
+  await level.selectOption('mixed-road');
+  await mode.selectOption('friends');
+  await expect(level).toHaveValue('standard');
+});
+
+test('Road Plan and retired policies keep their bot assignments on offline resume', async ({browser}) => {
   const context = await browser.newContext();
   try {
     await context.route(/^https:\/\//, route => route.abort());
     const page = await context.newPage();
     await page.goto(root + '#home');
     await expect(page.locator('#offline-status')).toHaveText('Ready for offline', {timeout: 30000});
-    await page.getByRole('button', {name: 'New game', exact: true}).click();
-    const mode = page.getByLabel('Play mode', {exact: true});
-    const level = page.getByLabel('Bot level', {exact: true});
-    await expect(level).toHaveValue('standard');
-    await expect(level.locator('option[value=experimental]')).toHaveCount(0);
-    await mode.selectOption('solo');
-    await level.selectOption('experimental');
-    await mode.selectOption('solo-relay');
-    await expect(level.locator('option[value=experimental]')).toHaveCount(0);
-    await expect(level).toHaveValue('standard');
     await context.setOffline(true);
-    await mode.selectOption('solo');
-    await level.selectOption('experimental');
+    await page.getByRole('button', {name: 'New game', exact: true}).click();
+    await page.getByLabel('Play mode').selectOption('solo');
+    await page.getByLabel('Game size').selectOption('4');
+    await page.getByLabel('Bot level').selectOption('mixed-road');
     await page.getByRole('button', {name: 'Start solo game', exact: true}).click();
-    await expect(page.locator('#connection')).toHaveText('Local · saved');
-    const before = await page.evaluate(async () => (await (await import('./session.js')).client.inspect()).packet);
-    expect(before.experimentalBot).toBe('experimental-solo-v1');
-    const fixture = fixtures.find(f => f.actions.length > 1);
-    const scores = await page.evaluate(async ({view, actions}) => {
-      const {rankEconomics} = await import('./bots/experimental/inference.js');
-      return rankEconomics(view, actions);
-    }, fixture);
-    expect(scores.every(Number.isFinite)).toBe(true);
+    const roster = page.locator('.game-screen .players');
+    await expect(roster.getByText('Road Plan', {exact: true})).toHaveCount(1);
+    await expect(roster.getByText('Standard', {exact: true})).toHaveCount(2);
+    const inspect = () => page.evaluate(async () => (await (await import('./session.js')).client.inspect()).packet);
+    const before = await inspect();
+    expect(before.experimentalBot).toBe('experimental-road-plan-v1');
+    expect(before.experimentalSeats).toHaveLength(1);
     await page.reload();
-    await expect(page.locator('#connection')).toHaveText('Local · saved');
-    const after = await page.evaluate(async () => (await (await import('./session.js')).client.inspect()).packet);
-    expect(after.roomId).toBe(before.roomId);
-    expect(after.experimentalBot).toBe(before.experimentalBot);
-  } finally {
-    await context.close();
-  }
-});
+    await expect(roster.getByText('Road Plan', {exact: true})).toHaveCount(1);
 
-for (const [level, label, model] of [['mixed', 'Model v2', 'experimental-solo-v2'], ['mixed-v3', 'Model v3', 'experimental-solo-v3'], ['mixed-goal', 'Goal Ranker', 'experimental-goal-ranker-v1'], ['mixed-road', 'Road Plan', 'experimental-road-plan-v1']]) {
-  test(`mixed Solo saves and displays one ${label} bot alongside Standard bots`, async ({browser}) => {
-    const context = await browser.newContext();
-    try {
-      await context.route(/^https:\/\//, route => route.abort());
-      const page = await context.newPage();
-      await page.goto(root + '#home');
-      await page.getByRole('button', {name: 'New game', exact: true}).click();
-      await expect(page.getByLabel('Bot level').locator(`option[value=${level}]`)).toHaveCount(0);
-      await page.getByLabel('Play mode').selectOption('solo');
-      await page.getByLabel('Game size').selectOption('4');
-      await page.getByLabel('Bot level').selectOption(level);
-      await page.getByRole('button', {name: 'Start solo game', exact: true}).click();
-      const roster = page.locator('.game-screen .players');
-      await expect(roster.getByText(label, {exact: true})).toHaveCount(1);
-      await expect(roster.getByText('Standard', {exact: true})).toHaveCount(2);
-      const inspect = () => page.evaluate(async () => (await (await import('./session.js')).client.inspect()).packet);
-      const before = await inspect();
-      expect(before.experimentalBot).toBe(model);
-      expect(before.experimentalSeats).toHaveLength(1);
-      expect(before.members.filter(member => member.kind === 'bot')).toHaveLength(3);
-      await page.reload();
-      await expect(roster.getByText(label, {exact: true})).toHaveCount(1);
-      const after = await inspect();
-      expect(after.roomId).toBe(before.roomId);
-      expect(after.experimentalSeats).toEqual(before.experimentalSeats);
-      await page.evaluate(async () => {
+    for (const [model, label] of [
+      ['experimental-solo-v1', 'Model v1'], ['experimental-solo-v2', 'Model v2'],
+      ['experimental-solo-v3', 'Model v3'], ['experimental-goal-ranker-v1', 'Goal Ranker']
+    ]) {
+      await page.evaluate(async model => {
         const {createLocalStorage} = await import('./local/client.js');
         await navigator.locks.request('game-shelf-local-solo', async () => {
           const storage = createLocalStorage({owner: () => 'alice'});
           const library = await storage.load();
-          library.games[library.current].experimentalBot = 'experimental-solo-v1';
+          library.games[library.current].experimentalBot = model;
           await storage.save(library);
         });
-      });
+      }, model);
       await page.reload();
-      await expect(roster.getByText('Model v1', {exact: true})).toHaveCount(1);
+      await expect(roster.getByText(label, {exact: true})).toHaveCount(1);
       await expect(roster.getByText('Standard', {exact: true})).toHaveCount(2);
-      expect((await inspect()).experimentalSeats).toEqual(before.experimentalSeats);
-    } finally {
-      await context.close();
+      const after = await inspect();
+      expect(after.roomId).toBe(before.roomId);
+      expect(after.experimentalBot).toBe(model);
+      expect(after.experimentalSeats).toEqual(before.experimentalSeats);
     }
-  });
-}
+  } finally {
+    await context.close();
+  }
+});
 
 for (const [label, model, weights, level] of [
   ['Model v3', 'experimental-solo-v3', 'solo-v3.bin', 'mixed-v3'],

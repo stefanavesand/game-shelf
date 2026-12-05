@@ -1,5 +1,7 @@
 # Experimental Solo bot
 
+For the released policy, supported game options, and reproducibility instructions, see the [Catan bot handoff](CATAN_BOT_HANDOFF.md). This page records the experiments and the options each release offered.
+
 New offline Solo games offer Experimental in the Bot level menu. Standard remains the default. The save records the version of the Experimental policy separately from the rule state. The rules still see Standard seats, and the Standard planner still owns its per-seat memory. Existing and online games keep their established options.
 
 Choose **Standard + Model v2** in offline Solo to seat one goal-conditioned model and fill the remaining bot seats with Standard. Each bot's policy is labeled in the player row and preserved on resume. This works with three or four total players. Existing mixed games keep Model v1. New all-model Solo games can still choose Model v1.

@@ -1,5 +1,7 @@
 # Local Catan model training
 
+For the shipped policy and its exact benchmark, see the [Catan bot handoff](../../docs/CATAN_BOT_HANDOFF.md).
+
 This is the repository version of the owner's first Jupyter experiment: real rules → Standard demonstrations → imitation → PPO → held-out evaluation → ONNX export. The notebook and CLI share Python modules; do not copy code between chat cells.
 
 The original smoke experiment ran successfully on the owner's M4 Mac: 127 training decisions, 40 imitation-validation decisions, four PPO updates and eight completed training games without truncations. In the tiny held-out cohort, imitation/PPO won 0/6 games each (mean scores 2.67/3.0), versus Standard 2/6 and 8.0. **This is experimental tooling, not a stronger or promoted bot.** The recommended next step is more demonstrations and diagnostics before longer PPO runs.

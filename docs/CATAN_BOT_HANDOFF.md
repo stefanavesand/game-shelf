@@ -1,0 +1,51 @@
+# Catan bot handoff
+
+The supported learned bot is **Road Plan**. In [Catan](https://stefanavesand.github.io/game-shelf/play/), choose **New game → Solo offline → Standard + Road Plan** to seat one Road Plan bot. Standard fills the other bot seats. Easy, Standard, and Hard remain available. Online bot seats use their selected heuristic difficulty.
+
+Release 0.15.15 removes Model v1, Model v2, Model v3, Goal Ranker, and the backend connection test from New Game. Existing games retain their model assignments and their ability to resume. Older model assets and labels support those saves.
+
+## Runtime
+
+- [Local Solo client](../play/local/client.js) assigns the Road Plan seat and commits the bot's action, planner memory, and road-plan progress together. Its saved policy ID is `experimental-road-plan-v1`.
+- [Policy adapter](../play/bots/experimental/policy.js) takes an immediately winning build when available. It then uses the original v3 actor to rank legal economic actions, with the established Standard planner handling the other phases and actions.
+- [Road search](../training/catan/road-goal.mjs) finds a legal route of up to two edges that would claim Longest Road. At the first eligible economic decision at six or more victory points, Road Plan commits for up to three economic decisions. It builds the next planned edge when legal and affordable. A completed or obstructed route ends the intervention. The browser build copies this module into the packaged runtime.
+- [Browser inference](../play/bots/experimental/inference.js) verifies the byte hash of the float32 actor and uses the learner's projected observation and legal choices. Standard is the fallback if the model fails to load or score. The bot uses its own hand and visible board information. Opponent holdings and the future deck or dice stay outside the model inputs.
+
+The actor has a 945-feature observation, a 128-unit encoder, a 184-feature candidate representation, and a residual bank-trade head. The browser asset is `play/bots/experimental/solo-v3-original.bin`. It comes from the original outcome-only v3 ONNX export at `cddcc56`. The current lab candidate serves a separate research role.
+
+## Evidence and how to reproduce it
+
+The full-game comparison rotated all three seats across 48 Random Island boards. All 576 games finished. Road Plan won 55/144 versus 45/144 for original v3 against two Standard bots, and 71/144 versus 58/144 against two shipped-v2 bots. The combined paired gain was 8.0 percentage points, with a board-bootstrap 95% interval of +4.2 to +12.2. Classic, four-player strength, and defense of an existing Longest Road award remain open.
+
+Install Node 22 or later and the locked npm dependencies. For the Python lab, use the repository virtual environment with [the pinned requirements](../training/catan/requirements.txt).
+
+```sh
+npm ci
+npm run build
+npm run check
+npm run test:package
+GAME_SHELF_STATIC_ROOT=dist npm run test:browser -- --project=play tests/play/experimental-bot.spec.js
+```
+
+Recover the exact browser weights and rerun the matchups locally:
+
+```sh
+git show cddcc56:training/catan/models/candidate/model.onnx > /tmp/catan-original-v3.onnx
+.venv/bin/python -m training.catan.export_browser_weights /tmp/catan-original-v3.onnx \
+  /tmp/catan-original-v3.bin --version v3-original
+cmp /tmp/catan-original-v3.bin play/bots/experimental/solo-v3-original.bin
+
+.venv/bin/python -m training.catan.road_arena --run-dir training/catan/runs/road-arena-handoff \
+  --seed-start 3003000 --seed-count 48 --workers 12
+```
+
+The benchmark command retrieves both frozen ONNX policies from Git, checks their hashes, and records the simulator source plus per-game outcomes. The original run used commit `69df88e`. Use a separate run directory when changing the simulator or board range.
+
+## Continue from here
+
+1. Start comparisons from Road Plan and original v3 on fresh board blocks. Keep the economic actor fixed when testing different strategic goals. Report the two opponent lineups separately and keep the seat rotations together when estimating uncertainty.
+2. Use the [training guide](../training/catan/README.md) to generate and reuse matched rollout labels. The cache keeps projected positions, outcomes, and simulator-only worlds separate. Reuse the frozen v3 encoder for heads with the same input contract, or fit a new encoder to the projected positions.
+3. Keep checkpoints and raw simulations under ignored `training/catan/runs/`. Each published experimental bundle includes exact model and source hashes, evaluation, and parity fixtures. A clean checkout can recover pinned actors from Git. It needs to regenerate the caches or obtain them from the maintainer to resume dataset work.
+4. Keep model exports separate from browser promotion. When shipping a policy, update the version and run the [gated Pages checks](CI_DEPLOYMENT.md). Use the stable follow-up IDs BOT-VALIDATION-01 and BOT-14 in the [release backlog](MIGRATION_MVP_TODO.md) for broader gameplay and device validation.
+
+The [experiment record](EXPERIMENTAL_SOLO_BOT.md) covers imitation, self-play, reward shaping, opponent diversity, the learned goal head, and the explicit Road Plan. Its mode names record what each historical release offered.
