@@ -6,7 +6,7 @@ import {edgeKey, getHexEdges, getHexVertices} from '../../../play/catan/rules/ge
 import {updateScores} from '../../../play/catan/rules/scoring.js';
 import {winningBuild} from '../winning-action.js';
 import {longestRoadGoal, remainingRoadGoal} from '../road-goal.mjs';
-import {CONTINUED_SOLO_MODEL, MIXED_SOLO_MODEL, experimentalAction} from '../../../play/bots/experimental/policy.js';
+import {CONTINUED_SOLO_MODEL, MIXED_SOLO_MODEL, ROAD_PLAN_MODEL, experimentalAction} from '../../../play/bots/experimental/policy.js';
 
 function setup() {
   const id = 'winning-economics-fixture';
@@ -68,4 +68,21 @@ test('a Longest Road goal uses a legal route and stops after completion', () => 
   assert.equal(remainingRoadGoal(view, goal, 1), null);
   view.state.board.roads.push({edge: goal.route[0], playerId: 'b'});
   assert.equal(remainingRoadGoal(view, goal, 0), null);
+});
+
+test('the browser Road Plan uses the same legal claim and commits only once', async () => {
+  const game = setup();
+  const ring = getHexEdges({q: 0, r: 0});
+  game.state.board.roads = ring.slice(0, 4).map(edge => ({edge, playerId: 'a'}));
+  game.state.board.buildings = getHexVertices({q: 0, r: 0}).slice(0, 3)
+    .map(vertex => ({vertex, playerId: 'a', type: 'city'}));
+  updateScores(game.state);
+  const view = catanView(game, 'a');
+  const expected = longestRoadGoal(view);
+  const roadTrial = {used: false, remaining: 0, roadsBuilt: 0};
+  const action = await experimentalAction(view, {type: 'END_TURN'}, () => assert.fail('Road must be legal'),
+    {model: ROAD_PLAN_MODEL, goal: {kind: 'development'}, roadTrial});
+  assert.equal(action.type, 'BUILD_ROAD');
+  assert.equal(edgeKey(action.edge), edgeKey(expected.route[0]));
+  assert.deepEqual(roadTrial, {used: true, remaining: 2, roadsBuilt: 1, plan: expected});
 });

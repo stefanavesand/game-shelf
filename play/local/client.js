@@ -5,7 +5,7 @@ import {scenarioName} from '../catan/rules/scenarios.js';
 import {makeScenario} from '../core/scenario.js';
 import {randomEffects} from '../core/random-effects.js';
 import {createPlannerRunner} from '../bots/client.js';
-import {EXPERIMENTAL_SOLO,GOAL_RANKER_MODEL,botModelLabel,soloModelForLevel,experimentalAction} from '../bots/experimental/policy.js';
+import {EXPERIMENTAL_SOLO,GOAL_RANKER_MODEL,ROAD_PLAN_MODEL,botModelLabel,soloModelForLevel,experimentalAction} from '../bots/experimental/policy.js';
 import {PLANNER_POLICY,supportedPolicy} from '../bots/contract.js';
 import {createCatanModule,catanConfig} from '../catan/module.js';
 import {CATAN_ARTIFACT} from '../catan/artifact.js';
@@ -39,22 +39,23 @@ export function createLocalClient({planner=createPlannerRunner(),storage=createL
     return;
    }
    for(let i=0;i<Math.min(8,botBudget);i++){
-   const actor=tradeActor?(eligibleTradeBot(game.state.snapshot,tradeActor,tradeOfferId)?tradeActor:null):module.botActor(game.state);if(!actor)return;let command={actor},memories,goalTrial;
+   const actor=tradeActor?(eligibleTradeBot(game.state.snapshot,tradeActor,tradeOfferId)?tradeActor:null):module.botActor(game.state);if(!actor)return;let command={actor},memories,goalTrial,roadTrial;
    if(!game.botPolicy&&tradeActor)command={actor,action:legacyBotDecision(module.view(game.state,actor),game.state.snapshot.seats.find(seat=>seat.id===actor).level)};
    if(game.botPolicy){
     const view=module.view(game.state,actor);
     const model=experimentalSeats(game).includes(actor)?game.experimentalBot:null;
     goalTrial=model===GOAL_RANKER_MODEL?{used:false,remaining:0,...game.goalTrial}:null;
+    roadTrial=model===ROAD_PLAN_MODEL?{used:false,remaining:0,roadsBuilt:0,...game.goalTrial}:null;
     const goalRequest=goalTrial&&(!goalTrial.used||goalTrial.remaining>0)
       ?{key:goalTrial.remaining>0?goalTrial.key:null}:model!==null&&model!==EXPERIMENTAL_SOLO;
     let result;
     try{result=await planner.decide(view,game.botMemory?.[actor]||null,game.botPolicy,goalRequest);}catch(error){throw new PlayError('BOT_FAILURE',error.message);}
     const action=model
-      ?await experimentalAction(view,result.action,proposal=>module.apply(game.state,'p1',{actor,action:proposal},{},{coordinatorId:'p1'}),{model,goal:result.goal,goalChoices:result.goalChoices,goalTrial})
+      ?await experimentalAction(view,result.action,proposal=>module.apply(game.state,'p1',{actor,action:proposal},{},{coordinatorId:'p1'}),{model,goal:result.goal,goalChoices:result.goalChoices,goalTrial,roadTrial})
       :result.action;
     command={actor,action};memories={...game.botMemory,[actor]:result.memory};
    }
-   await commit(lib,game,module.apply(game.state,'p1',command,effects(game.state,command), {coordinatorId:'p1'}),memories,goalTrial);}}
+   await commit(lib,game,module.apply(game.state,'p1',command,effects(game.state,command), {coordinatorId:'p1'}),memories,goalTrial??roadTrial);}}
  function packet(game){const s=game.state.snapshot;return {ok:true,apiVersion:1,roomId:s.id,you:'p1',status:s.state.game.phase==='ended'?'ended':'playing',revision:s.revision,members:s.seats,view:(v=>({...v,privateThefts:privateThefts(v,game.privateEvents)}))(module.view(game.state,'p1')),local:true,botTradeCoordinator:true,botPolicy:game.botPolicy||null,...(game.experimentalBot?{experimentalBot:game.experimentalBot,experimentalSeats:experimentalSeats(game)}:{}),botWorkPending:module.hasBotWork(game.state)};}
  return {
   isLocal:()=>local,

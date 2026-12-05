@@ -9,9 +9,9 @@ export async function preparePlanner(root=fileURLToPath(new URL('../../',import.
  for(const name of files){const source=await readFile(path.join(root,'scripts/bots',name),'utf8'),target=path.join(root,'play/bots/policies',name.replace(/\.mjs$/,'.js'));
   const output=source.replace(/(from\s+['"][^'"]+)\.mjs(['"])/g,'$1.js$2').replaceAll('../../play/','../../');await mkdir(path.dirname(target),{recursive:true});await writeFile(target,output);
  }
- for(const name of ['features.js','goal-features.js','winning-action.js']){
+ for(const name of ['features.js','goal-features.js','winning-action.js','road-goal.mjs']){
   const encoder=await readFile(path.join(root,'training/catan',name),'utf8');
-  await writeFile(path.join(root,'play/bots/experimental',name),encoder.replaceAll('../../play/','../../').replace('../../scripts/bots/planner-policy.mjs','../policies/planner-policy.js'));
+  await writeFile(path.join(root,'play/bots/experimental',name.replace(/\.mjs$/,'.js')),encoder.replaceAll('../../play/','../../').replace('../../scripts/bots/planner-policy.mjs','../policies/planner-policy.js'));
  }
  for(const [file,sourceName]of [['profile.js','strategy-on.json'],['easy-profile.js','strategy-easy.json'],['hard-profile.js','strategy-hard.json']]){
  const profile=validateProfile(JSON.parse(await readFile(path.join(root,'experiments/bots',sourceName),'utf8')));

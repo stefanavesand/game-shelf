@@ -111,7 +111,7 @@ test('Experimental is offered only for offline Solo and survives offline reload'
   }
 });
 
-for (const [level, label, model] of [['mixed', 'Model v2', 'experimental-solo-v2'], ['mixed-v3', 'Model v3', 'experimental-solo-v3'], ['mixed-goal', 'Goal Ranker', 'experimental-goal-ranker-v1']]) {
+for (const [level, label, model] of [['mixed', 'Model v2', 'experimental-solo-v2'], ['mixed-v3', 'Model v3', 'experimental-solo-v3'], ['mixed-goal', 'Goal Ranker', 'experimental-goal-ranker-v1'], ['mixed-road', 'Road Plan', 'experimental-road-plan-v1']]) {
   test(`mixed Solo saves and displays one ${label} bot alongside Standard bots`, async ({browser}) => {
     const context = await browser.newContext();
     try {
@@ -158,7 +158,8 @@ for (const [level, label, model] of [['mixed', 'Model v2', 'experimental-solo-v2
 
 for (const [label, model, weights, level] of [
   ['Model v3', 'experimental-solo-v3', 'solo-v3.bin', 'mixed-v3'],
-  ['Goal Ranker', 'experimental-goal-ranker-v1', 'solo-v3-original.bin', 'mixed-goal']
+  ['Goal Ranker', 'experimental-goal-ranker-v1', 'solo-v3-original.bin', 'mixed-goal'],
+  ['Road Plan', 'experimental-road-plan-v1', 'solo-v3-original.bin', 'mixed-road']
 ]) {
   test(`a mixed ${label} Solo game completes offline with the saved bot assignment`, async ({browser}) => {
     test.setTimeout(120000);

@@ -317,3 +317,21 @@ The summary compares branches within a shared world and resamples entire
 boards for its descriptive interval. Road-trial labels use a new goal kind
 and remain available in the local cache for a future award-aware goal head.
 The existing city/settlement/development ranker still uses its original cache.
+
+## Full-game Longest Road evaluation
+
+```sh
+python -m training.catan.road_arena --run-dir training/catan/runs/road-arena \
+  --seed-start 3003000 --seed-count 48 --workers 12
+```
+
+The arena compares original v3 with the same actor plus a single three-decision
+road intervention. It triggers on the first eligible economic decision at six
+or more VP with a legal claim route and another economic choice. Each policy
+plays every seat on every board against two Standard opponents and separately
+against two shipped-v2 opponents. The arena uses the pinned ONNX exports and
+saves per-game results with source and checkpoint hashes.
+
+The release gate was set before the run. The pooled paired board-bootstrap
+95% interval must clear zero, each matchup must have a nonnegative observed
+win-rate difference, and every game must finish within the action cap.

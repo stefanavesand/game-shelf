@@ -282,3 +282,23 @@ The uncertainty still includes no gain. The result concerns one
 late-game intervention on selected positions against Standard. Full games,
 shipped-v2 opponents and defense require separate evaluation. The cache and
 comparison command are documented in the [training guide](../training/catan/README.md#explicit-longest-road-replay-trial).
+
+### Full-game Road Plan release
+
+On 48 fresh Random Island boards (3003000–3003047), original v3 and the
+Road Plan variant each played all three seats against both opponent types.
+All 576 games finished. The variant reused original v3's weights and
+triggered the claim intervention in 213 of its 288 games.
+
+| Opponents | Original v3 | Road Plan | Paired gain (95% interval) |
+|---|---:|---:|---:|
+| Two Standard bots | 45/144 | 55/144 | +6.9 pp (+2.1 to +12.5) |
+| Two shipped v2 bots | 58/144 | 71/144 | +9.0 pp (+3.5 to +14.6) |
+| Combined | 103/288 | 126/288 | +8.0 pp (+4.2 to +12.2) |
+
+Intervals resample whole boards. The result met the preset release criteria
+for three-player Random Island. Classic, four-player and defense strength are
+separate questions. Release 0.15.14 exposes the tested claim policy under
+**Standard + Road Plan** in offline Solo. Model v3 and the experimental Goal
+Ranker remain selectable. The Road Plan keeps its once-per-game commitment
+state when a game is resumed.

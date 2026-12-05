@@ -1,6 +1,6 @@
 import {encode} from './features.js';
 import {encodeGoal} from './goal-features.js';
-import {CONTINUED_SOLO_MODEL, EXPERIMENTAL_SOLO, MIXED_SOLO_MODEL, GOAL_RANKER_MODEL} from './policy.js';
+import {CONTINUED_SOLO_MODEL, EXPERIMENTAL_SOLO, MIXED_SOLO_MODEL, GOAL_RANKER_MODEL, ROAD_PLAN_MODEL} from './policy.js';
 
 const models = {
   [EXPERIMENTAL_SOLO]: {file: './solo-v1.bin', encode, features: 153,
@@ -55,6 +55,7 @@ async function loadLayers(model, shapes) {
 const score = (input, first, last) => dense(dense(input, first), last, value => value)[0];
 
 export async function rankEconomics(view, actions, {model = EXPERIMENTAL_SOLO, goal} = {}) {
+  if (model === ROAD_PLAN_MODEL) model = GOAL_RANKER_MODEL;
   const config = models[model];
   if (!config) throw Error('Unknown Experimental bot model.');
   const {obs, features} = config.encode(view, actions, goal);
