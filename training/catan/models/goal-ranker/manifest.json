@@ -1,0 +1,89 @@
+{
+  "schema": "goal-ranker-v1",
+  "promotion_status": "experimental_not_promoted",
+  "width": 32,
+  "seed": 4202026,
+  "max_epochs": 200,
+  "observation_features": 945,
+  "goal_features": 19,
+  "encoder_model_sha256": "45499a591de1c5115de9158c76db102a4ca3500871b5bd4aa323ea00ef0e94fe",
+  "encoder_frozen": true,
+  "source": {
+    "feature_schema": "economic-goal-candidates-v2",
+    "files": {
+      "experiments/bots/strategy-on.json": "6203b89ba9d467513d189c72c780d9940215c0556023711e863e8c411b0facd2",
+      "play/catan/entropy.js": "dd8e9bdc2ab2a55b17a70e52fd540489cfccf1fb9b1aaab33735bf7d9993d443",
+      "play/catan/rules/board.js": "ffe27c7d032071d3e932bc58223efc295543e011511440d134016a8ae58459c7",
+      "play/catan/rules/bot.js": "4c23ffa3dca8ef7ff8f4c1e52bff7bb6d9e8099ef9d1a934b0459be2fae3ecd2",
+      "play/catan/rules/economy.js": "1a28837cbe89162f4b0759a7cd8c2cbd8cab419a691c112b54966333b0138eb5",
+      "play/catan/rules/geometry.js": "556eca8304405e0b123030d39c3ca245cc57730f01e65b172fe9aeb73e46d102",
+      "play/catan/rules/index.js": "73daa29188adf1ed188b3bc1a32e30141f07aef2073c328b70dc6ebd0f7045b7",
+      "play/catan/rules/model.js": "b7bdc08ac94f4c699a44d5646b920b9320ccb332df857e8d144aa3c69f90163d",
+      "play/catan/rules/projection.js": "73a189d16d9ca3da60213587d4b91d91024d44100361339297fe1b43075b9e77",
+      "play/catan/rules/scenarios.js": "8e9cb688ea0cb3405f318ed13fbc037f19fa2630d9ff3b872d0d4be1bf047d79",
+      "play/catan/rules/scoring.js": "2a5e3c068a7b6621f8fbf6975c6d3059dd7fc1e359d1e252bef3ad99a33fa3f6",
+      "play/catan/rules/session.js": "8b4b6b597edd12fa5b44f2636f763589e1ca1beb9694c8a0b4568961c9d9e5a7",
+      "play/catan/rules/setup.js": "2ed1c26c58f0172f9313b6f8098834f4d3f90afdefe49e36db6c872be590fc1b",
+      "play/catan/rules/turn.js": "e8e9c6a2055ea05e13968721ee01367b128c85f271ad744dc36e0c5e1a331a8f",
+      "scripts/bots/baselines/heuristic-1.1.0.js": "cbebe7c1cf708d487460778e9da9aebccc483e6740850b4b6082deca9178d8e8",
+      "scripts/bots/build-trade-components.mjs": "737ab3be01096d9b38989e53a3c2db94e2de6e293bbafc9ccad6ea88810ca336",
+      "scripts/bots/build-trade-policy.mjs": "4d2a20d46579ab74695127eaf1c042481bd1d31877362655887e4ca7e7f9bf37",
+      "scripts/bots/parameter-policy.js": "98ee3fc5cf528896dc442465857ece738d7e42d882832008432d211c12f77ae3",
+      "scripts/bots/planner-policy.mjs": "e83385c67eda82976d734d7eddc4963a4c1d63da6aee87f91afdf359e9399cbc",
+      "scripts/bots/profiles.mjs": "24976680c11927da1dbaff0901dc25858079f396cff97d3eaa85384266641e85",
+      "scripts/bots/purchase-policy.mjs": "a7b8586019ff1cf5d134192a3171ce38e4cbf2291547c7dc4a6456c93b2ebefd",
+      "scripts/bots/resource-components.mjs": "ef7861af24bec55cdd929b85c52517c895fb6727138ad547b8603ad1506b07bc",
+      "scripts/bots/resource-policy.mjs": "6772e65f08a5529fcfff420bd39400288b63a9391236cdad17c5ccf100248145",
+      "scripts/bots/robber-policy.mjs": "b051acbd008562fe9a2ea9dff407a9b0c26ae9c532b63ce455a7925ffc1784cd",
+      "scripts/bots/shared-plan-policy.mjs": "eb9be0c749f6610fb79bd3adb1906effaa1dbf5ef00e6adb0b7fbf6d4f57e8f5",
+      "scripts/bots/strategy-model.mjs": "5e63741ba46eefa08d303f3df6981fff0d08cd1b1b03f5c4ac98bd7b52bd1102",
+      "scripts/bots/trade-policy.mjs": "db98ec879a2074d94e2b30c6eb6ddbf1d0aeda8adc6c528ef5d6907699c5defb",
+      "training/catan/artifacts.py": "b7565562afe3bc7c912dac620f3cd4872c6ed9be9772e0adc5ecb66f4c402de1",
+      "training/catan/bridge.mjs": "0a163bb3e6e4c9016f9ee5c44cd5f4299fe8d93bfec238218d545fcc65797e50",
+      "training/catan/config.py": "0ff19d79ce728dc4c85f1f801f94dcb786af59a3298b360d4572de5a0b4036a6",
+      "training/catan/features.js": "5b4d94492c23a8e2b572d55dfb7a80c11c5fdee3f674e540b15138fadde01e85",
+      "training/catan/goal-features.js": "838543cdb3437ad34fa111ac59fcbfee78a33bc3d89aa116192c17f9214d6d22",
+      "training/catan/model.py": "0086babb24101bf6a4f8515d107285d0e527cdc30a135eb92b0033ffad708a4a",
+      "training/catan/run.py": "a50db4bfaea6510e96d376c4fd058d868e0db11d6e83deef76938af36eba470e",
+      "training/catan/simulator.py": "83669ebb02d25ed52c9c46ea436414163e37ecc85990cfb04d3aaa253921ac98",
+      "training/catan/source.py": "5eff8451e45da23055efbdb91036f84d0446623d9d77a84d90dba1d065bc7b3a",
+      "training/catan/trainer.py": "7f6b09a65378af299c91950ef70f02411efde9d7fd54ad801a8cdd958efb25db",
+      "training/catan/winning-action.js": "c01824e9689bc98b33ff0f0c55b97f8f01704530129f0d703edd38ab153f9f2a"
+    },
+    "sha256": "4903764335992f89c5d510369cb69cd6cd6e1806d6223e0c54f32e27e248d1d2",
+    "commit": "f1dc2b4c0967618a380fcefa1fabe97fa50a54e9"
+  },
+  "ranker_source_sha256": "79068069808b743cdd550ee7677069bfb2bb0afad94f295c88d559d27eb403f0",
+  "rollout_manifest": {
+    "schema": "goal-rollouts-v1",
+    "frozen_model_sha256": "45499a591de1c5115de9158c76db102a4ca3500871b5bd4aa323ea00ef0e94fe",
+    "frozen_model_commit": "cddcc56",
+    "simulator_source_sha256": "4903764335992f89c5d510369cb69cd6cd6e1806d6223e0c54f32e27e248d1d2",
+    "replay_source_sha256": {
+      "goal_replay.py": "2385ba88ba10fb131333df5418cdc232c2277f5199d9e4bccfcda9ad2be972cd",
+      "goal_replay.mjs": "e93a1fdc6d525a5b36f1db1bdaefdd8a2ff302f8e60d2cde9cedcbb8c0ec6116"
+    },
+    "worlds_per_split": 4,
+    "commitment": 3,
+    "opponent_policy": "standard",
+    "player_count": 3,
+    "scenario": "random-island",
+    "friendly_robber": true
+  },
+  "training_dataset_sha256": "2df3bf3c1fcb14c9dc8313046480f82b3a6dfd439e8c99102de5f392b9f74400",
+  "held_out_dataset_sha256": "6a826457a65ad3dc9b38f515a030ae879a15a8853c2999d19f7009adcf73b6af",
+  "partitions": {
+    "training": 72,
+    "validation": 17
+  },
+  "training_metrics": {
+    "epoch": 14,
+    "validation_log_loss": 0.645867109298706
+  },
+  "parity_status": "passed",
+  "files": {
+    "parity-fixtures.json": "87b4bc6a4731b855abc06c054d9356bd0a13904d0ecb326133ee384248d3a455",
+    "model.onnx": "24f1eba75a8f19d07615ed84efe45a4d4664d5dfed1c8000255c79449760263a",
+    "evaluation.json": "04acde199e64c4e3624d9cca3081b5745e6bc17d10a3585aa43949220e2bb5f7"
+  }
+}

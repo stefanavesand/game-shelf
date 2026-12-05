@@ -206,3 +206,29 @@ game-level associations. They leave open whether the planner should pursue
 Longest Road earlier or choose a different scoring route when it falls
 behind. The experimental bundle archives the mixed arm and all three
 evaluation reports. The PWA uses its pinned playtest weights.
+
+### Frozen-encoder goal ranker
+
+The first goal ranker used 89 cached late-game positions from 120 Random
+Island boards (4200000–4200119). The cache contained 1,848 completed
+rollouts. Training used 72 positions and validation used 17. The actor
+that plays economic moves stayed fixed. The ranker reused the exact original
+v3 observation encoder and fit a 32-unit shared goal head. Training selected
+epoch 14 by validation log loss. Training, evaluation and ONNX export from
+the completed caches took about 1.3 seconds on the M4 Max CPU.
+
+The preset five-point confidence margin chose the adaptive planner's goal
+on all 36 eligible positions from a fresh cohort (4201000–4201047).
+Both policies won 53 of 144 matched continuations against two Standard bots.
+On the validation positions, allowing any positive predicted advantage
+resulted in 27 wins versus the baseline's 23 out of 68 matched continuations.
+That configuration was then evaluated on a new set of boards.
+
+On fresh boards 4201100–4201147, the ranker switched on 13 of 41 positions.
+It won 62 of 164 matched continuations against two Standard bots, compared
+with 61 for the baseline. The paired difference was +0.6 percentage points
+(descriptive board-bootstrap 95% interval −5.5 to +6.7). All paired
+continuations completed. These results cover one intervention per game
+against Standard. They do not establish stronger full-game play or performance
+against shipped v2. The goal ranker is an experimental ONNX artifact in
+`training/catan/models/goal-ranker/`.

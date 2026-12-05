@@ -1,0 +1,611 @@
+{
+  "margin": 0.0,
+  "positions": 41,
+  "switched": 13,
+  "completed_pairs": 164,
+  "capped_pairs": 0,
+  "baseline_wins": 61,
+  "ranker_wins": 62,
+  "paired_board_bootstrap_interval": [
+    -0.054878048780487805,
+    0.06707317073170732
+  ],
+  "rows": [
+    {
+      "seed": 4201100,
+      "seat": 2,
+      "baseline_goal": "settlement|-3,2:N",
+      "selected_goal": "settlement|-3,2:N",
+      "probabilities": [
+        0.3386038839817047,
+        0.335735023021698
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 1,
+      "ranker_wins": 1
+    },
+    {
+      "seed": 4201101,
+      "seat": 0,
+      "baseline_goal": "settlement|-2,0:S",
+      "selected_goal": "settlement|-2,0:S",
+      "probabilities": [
+        0.3455808460712433,
+        0.343787282705307
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201102,
+      "seat": 1,
+      "baseline_goal": "city|0,-1:N",
+      "selected_goal": "settlement|-1,3:N",
+      "probabilities": [
+        0.24689912796020508,
+        0.25408175587654114,
+        0.24900521337985992
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 1,
+      "ranker_wins": 1
+    },
+    {
+      "seed": 4201103,
+      "seat": 2,
+      "baseline_goal": "settlement|-2,0:S",
+      "selected_goal": "settlement|-2,0:S",
+      "probabilities": [
+        0.38846758008003235,
+        0.3837350606918335
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201106,
+      "seat": 2,
+      "baseline_goal": "settlement|0,-2:S",
+      "selected_goal": "settlement|0,-2:S",
+      "probabilities": [
+        0.374085932970047,
+        0.3731086552143097,
+        0.3713066875934601
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 1,
+      "ranker_wins": 1
+    },
+    {
+      "seed": 4201107,
+      "seat": 0,
+      "baseline_goal": "settlement|-1,0:S",
+      "selected_goal": "settlement|-1,0:S",
+      "probabilities": [
+        0.2781909108161926,
+        0.2769564092159271,
+        0.2747831642627716
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 2,
+      "ranker_wins": 2
+    },
+    {
+      "seed": 4201108,
+      "seat": 1,
+      "baseline_goal": "city|-1,-1:S",
+      "selected_goal": "settlement|2,0:S",
+      "probabilities": [
+        0.5586724281311035,
+        0.5727518200874329,
+        0.5650924444198608
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 4,
+      "ranker_wins": 4
+    },
+    {
+      "seed": 4201109,
+      "seat": 2,
+      "baseline_goal": "settlement|0,2:S",
+      "selected_goal": "settlement|0,2:S",
+      "probabilities": [
+        0.41834479570388794,
+        0.41524675488471985
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 3,
+      "ranker_wins": 3
+    },
+    {
+      "seed": 4201110,
+      "seat": 0,
+      "baseline_goal": "settlement|-1,3:N",
+      "selected_goal": "settlement|-1,3:N",
+      "probabilities": [
+        0.34843045473098755,
+        0.3453519344329834
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201111,
+      "seat": 1,
+      "baseline_goal": "settlement|0,0:S",
+      "selected_goal": "settlement|0,0:S",
+      "probabilities": [
+        0.4881714880466461,
+        0.48491576313972473
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201112,
+      "seat": 2,
+      "baseline_goal": "settlement|-1,3:N",
+      "selected_goal": "settlement|-1,3:N",
+      "probabilities": [
+        0.2998586595058441,
+        0.29760250449180603
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201113,
+      "seat": 0,
+      "baseline_goal": "city|-1,-1:S",
+      "selected_goal": "settlement|-2,0:S",
+      "probabilities": [
+        0.3354978561401367,
+        0.34762099385261536,
+        0.3384033143520355
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 1,
+      "ranker_wins": 4
+    },
+    {
+      "seed": 4201115,
+      "seat": 2,
+      "baseline_goal": "settlement|2,0:N",
+      "selected_goal": "settlement|2,0:N",
+      "probabilities": [
+        0.346976637840271,
+        0.3458636403083801,
+        0.34456124901771545
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 4,
+      "ranker_wins": 4
+    },
+    {
+      "seed": 4201116,
+      "seat": 0,
+      "baseline_goal": "city|0,-1:N",
+      "selected_goal": "settlement|-2,2:S",
+      "probabilities": [
+        0.24201400578022003,
+        0.25019171833992004,
+        0.24441225826740265
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 2,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201117,
+      "seat": 1,
+      "baseline_goal": "settlement|2,-2:S",
+      "selected_goal": "settlement|2,-2:S",
+      "probabilities": [
+        0.33037763833999634,
+        0.32929283380508423,
+        0.3266630172729492
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 1,
+      "ranker_wins": 1
+    },
+    {
+      "seed": 4201118,
+      "seat": 2,
+      "baseline_goal": "settlement|-2,-1:S",
+      "selected_goal": "settlement|-2,-1:S",
+      "probabilities": [
+        0.4596923291683197,
+        0.4550856947898865
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 1,
+      "ranker_wins": 1
+    },
+    {
+      "seed": 4201119,
+      "seat": 0,
+      "baseline_goal": "settlement|-2,0:N",
+      "selected_goal": "settlement|-2,0:N",
+      "probabilities": [
+        0.30844980478286743,
+        0.3064816892147064
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201120,
+      "seat": 1,
+      "baseline_goal": "settlement|1,-3:S",
+      "selected_goal": "settlement|1,-3:S",
+      "probabilities": [
+        0.40940895676612854,
+        0.40883177518844604,
+        0.4060324728488922
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 2,
+      "ranker_wins": 2
+    },
+    {
+      "seed": 4201122,
+      "seat": 0,
+      "baseline_goal": "settlement|-2,1:S",
+      "selected_goal": "settlement|-2,1:S",
+      "probabilities": [
+        0.4229591488838196,
+        0.4215145707130432
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 4,
+      "ranker_wins": 4
+    },
+    {
+      "seed": 4201123,
+      "seat": 1,
+      "baseline_goal": "city|-1,2:N",
+      "selected_goal": "settlement|-2,3:N",
+      "probabilities": [
+        0.37359386682510376,
+        0.3872974216938019,
+        0.37815701961517334
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 4,
+      "ranker_wins": 4
+    },
+    {
+      "seed": 4201124,
+      "seat": 2,
+      "baseline_goal": "settlement|3,-3:S",
+      "selected_goal": "settlement|3,-3:S",
+      "probabilities": [
+        0.38118478655815125,
+        0.3802613615989685
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 4,
+      "ranker_wins": 4
+    },
+    {
+      "seed": 4201126,
+      "seat": 1,
+      "baseline_goal": "settlement|-3,2:N",
+      "selected_goal": "settlement|-3,2:N",
+      "probabilities": [
+        0.290847510099411,
+        0.2890646159648895
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201127,
+      "seat": 2,
+      "baseline_goal": "settlement|2,-1:S",
+      "selected_goal": "settlement|2,-1:S",
+      "probabilities": [
+        0.4255903959274292,
+        0.42457205057144165,
+        0.421537846326828
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 2,
+      "ranker_wins": 2
+    },
+    {
+      "seed": 4201129,
+      "seat": 1,
+      "baseline_goal": "development|0",
+      "selected_goal": "settlement|2,-2:N",
+      "probabilities": [
+        0.2941909730434418,
+        0.3076637387275696
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201130,
+      "seat": 2,
+      "baseline_goal": "city|2,-2:S",
+      "selected_goal": "settlement|1,0:S",
+      "probabilities": [
+        0.44496697187423706,
+        0.4608352482318878,
+        0.4495975971221924
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 2
+    },
+    {
+      "seed": 4201131,
+      "seat": 0,
+      "baseline_goal": "settlement|-2,0:N",
+      "selected_goal": "settlement|-2,0:N",
+      "probabilities": [
+        0.3309229910373688,
+        0.33031603693962097
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201132,
+      "seat": 1,
+      "baseline_goal": "settlement|1,0:S",
+      "selected_goal": "settlement|1,0:S",
+      "probabilities": [
+        0.3364107012748718,
+        0.33428579568862915,
+        0.332667738199234
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201133,
+      "seat": 2,
+      "baseline_goal": "settlement|0,0:N",
+      "selected_goal": "settlement|0,0:N",
+      "probabilities": [
+        0.42116957902908325,
+        0.41852867603302
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201134,
+      "seat": 0,
+      "baseline_goal": "city|0,-1:N",
+      "selected_goal": "settlement|-2,0:N",
+      "probabilities": [
+        0.29551535844802856,
+        0.3041321039199829,
+        0.29759013652801514
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201135,
+      "seat": 1,
+      "baseline_goal": "city|2,-2:S",
+      "selected_goal": "settlement|3,-3:S",
+      "probabilities": [
+        0.3529392182826996,
+        0.364793598651886,
+        0.35716482996940613
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201136,
+      "seat": 2,
+      "baseline_goal": "settlement|1,-3:S",
+      "selected_goal": "settlement|1,-3:S",
+      "probabilities": [
+        0.43727707862854004,
+        0.4363114535808563,
+        0.43536216020584106
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 0,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201137,
+      "seat": 0,
+      "baseline_goal": "settlement|-2,-1:S",
+      "selected_goal": "settlement|-2,-1:S",
+      "probabilities": [
+        0.3330285847187042,
+        0.33212295174598694
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 3,
+      "ranker_wins": 3
+    },
+    {
+      "seed": 4201138,
+      "seat": 1,
+      "baseline_goal": "city|-2,0:N",
+      "selected_goal": "settlement|-2,0:S",
+      "probabilities": [
+        0.4200582206249237,
+        0.4321577847003937,
+        0.42350006103515625
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 3,
+      "ranker_wins": 0
+    },
+    {
+      "seed": 4201139,
+      "seat": 2,
+      "baseline_goal": "settlement|-1,2:N",
+      "selected_goal": "settlement|-1,2:N",
+      "probabilities": [
+        0.2800702154636383,
+        0.27793097496032715
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 1,
+      "ranker_wins": 1
+    },
+    {
+      "seed": 4201141,
+      "seat": 1,
+      "baseline_goal": "city|-3,2:N",
+      "selected_goal": "settlement|-1,-1:N",
+      "probabilities": [
+        0.37852007150650024,
+        0.3921840190887451,
+        0.38377845287323
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 4,
+      "ranker_wins": 4
+    },
+    {
+      "seed": 4201142,
+      "seat": 2,
+      "baseline_goal": "city|0,0:S",
+      "selected_goal": "settlement|-2,-1:S",
+      "probabilities": [
+        0.4080466032028198,
+        0.4190777838230133,
+        0.41084611415863037
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 3,
+      "ranker_wins": 3
+    },
+    {
+      "seed": 4201143,
+      "seat": 0,
+      "baseline_goal": "settlement|1,-1:S",
+      "selected_goal": "settlement|1,-1:S",
+      "probabilities": [
+        0.3912167549133301,
+        0.38885927200317383
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 2,
+      "ranker_wins": 2
+    },
+    {
+      "seed": 4201144,
+      "seat": 1,
+      "baseline_goal": "settlement|1,-3:S",
+      "selected_goal": "settlement|1,-3:S",
+      "probabilities": [
+        0.45106202363967896,
+        0.44829821586608887
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 1,
+      "ranker_wins": 1
+    },
+    {
+      "seed": 4201145,
+      "seat": 2,
+      "baseline_goal": "settlement|-1,-1:N",
+      "selected_goal": "settlement|-1,-1:N",
+      "probabilities": [
+        0.43865710496902466,
+        0.43387532234191895,
+        0.43280717730522156
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 3,
+      "ranker_wins": 3
+    },
+    {
+      "seed": 4201146,
+      "seat": 0,
+      "baseline_goal": "city|2,-3:S",
+      "selected_goal": "settlement|3,-3:S",
+      "probabilities": [
+        0.36808761954307556,
+        0.38145557045936584,
+        0.3717014193534851
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 2,
+      "ranker_wins": 3
+    },
+    {
+      "seed": 4201147,
+      "seat": 1,
+      "baseline_goal": "settlement|-1,-1:S",
+      "selected_goal": "settlement|-1,-1:S",
+      "probabilities": [
+        0.2895541489124298,
+        0.28827938437461853
+      ],
+      "completed_pairs": 4,
+      "capped_pairs": 0,
+      "baseline_wins": 2,
+      "ranker_wins": 2
+    }
+  ],
+  "model_sha256": "24f1eba75a8f19d07615ed84efe45a4d4664d5dfed1c8000255c79449760263a"
+}

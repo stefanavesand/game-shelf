@@ -266,3 +266,31 @@ positions. On eight independent matched worlds from those positions, the
 alternatives won twice and the adaptive planner baseline won zero times.
 One position improved and one tied. This is a pipeline and label-stability
 pilot. A larger dataset is needed to evaluate a goal ranker.
+
+## Train a goal ranker from the cache
+
+```sh
+python -m training.catan.goal_replay --seed-start 4200000 --seed-count 120 --workers 10
+python -m training.catan.goal_replay --cache training/catan/runs/goal-replay-heldout \
+  --seed-start 4201000 --seed-count 48 --workers 6
+python -m training.catan.goal_ranker --held-out training/catan/runs/goal-replay-heldout
+```
+
+The ranker loads the frozen v3 observation encoder and fits only a shared
+head on the cached win counts. A candidate gets a separate score from its goal
+type, route length, resource costs and deficits, and planner estimates.
+Validation boards select the stopping epoch. A goal replaces the adaptive
+planner's choice only if its predicted win probability is at least five
+percentage points higher. Held-out evaluation pairs the ranker's choice and
+the baseline on the same confirmation worlds. It measures one late-game
+intervention against Standard. Full games with repeated interventions and
+other opponent pools are separate tests.
+
+The goal-ranker ONNX and its manifest, evaluation, and parity fixtures are
+stored under `models/goal-ranker/`. The move scorer has its own existing
+candidate bundle. Use `--width` and a new `--output` directory to compare head
+architectures on cached data. Use validation data for such choices and
+reserve separate fresh boards for final evaluation.
+
+The archived ranker uses `--margin 0` and the separate confirmation cache
+from board seeds 4201100–4201147. See the [experiment results](../../docs/EXPERIMENTAL_SOLO_BOT.md#frozen-encoder-goal-ranker).
