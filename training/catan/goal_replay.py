@@ -16,12 +16,14 @@ SCHEMA = 'goal-rollouts-v1'
 
 
 class Replay:
-    def __init__(self, path):
+    def __init__(self, path, opponent_path=None):
         import onnxruntime as ort
 
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
         self.model = ort.InferenceSession(str(path), options, providers=['CPUExecutionProvider'])
+        self.opponent = (ort.InferenceSession(str(opponent_path), options, providers=['CPUExecutionProvider'])
+                         if opponent_path is not None else None)
         self.node = subprocess.Popen(['node', str(HERE / 'goal_replay.mjs')], cwd=ROOT,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
@@ -44,7 +46,8 @@ class Replay:
         inputs = dict(observation=np.asarray([state['obs']], dtype=np.float32),
                       candidates=np.asarray([state['features']], dtype=np.float32),
                       mask=np.ones((1, len(state['features'])), dtype=bool))
-        return int(self.model.run(['logits'], inputs)[0][0].argmax())
+        model = self.opponent if state.get('opponent') == 'v2' else self.model
+        return int(model.run(['logits'], inputs)[0][0].argmax())
 
     def close(self):
         self.node.stdin.close()

@@ -77,7 +77,8 @@ function advance() {
         continue;
       }
     }
-    if (actor !== episode.learner || view.state.game.phase !== 'main' || view.offer || !economic.has(standard.action.type)) {
+    const learner = actor === episode.learner;
+    if ((!learner && !episode.useV2) || view.state.game.phase !== 'main' || view.offer || !economic.has(standard.action.type)) {
       apply(actor, standard.action);
       continue;
     }
@@ -86,7 +87,16 @@ function advance() {
     if (!actions.some(action => canonical(action) === canonical(standard.action))) actions.push(standard.action);
     let goal = standard.diagnostics?.plan ?? null;
     let plannedRoadIndex = -1;
-    if (episode.remaining > 0) {
+    if (learner && episode.useRoad && !episode.roadTried && goal && actions.length > 1 &&
+        score(view.state, actor, true) >= 6) {
+      const road = longestRoadGoal(view);
+      if (road?.mode === 'claim') {
+        episode.roadTried = true;
+        episode.roadPlan = road;
+        episode.remaining = 3;
+      }
+    }
+    if (learner && episode.remaining > 0) {
       if (episode.roadPlan) {
         const road = remainingRoadGoal(view, episode.roadPlan, episode.roadsBuilt);
         if (road) {
@@ -101,33 +111,36 @@ function advance() {
       }
     }
     pending = {actor, view, actions, previous, plannedRoadIndex, standard: standard.diagnostics?.plan ?? null};
-    return {...encodeGoal(view, actions, goal), ...(plannedRoadIndex >= 0 ? {preferred_index: plannedRoadIndex} : {})};
+    return {...encodeGoal(view, actions, goal), ...(plannedRoadIndex >= 0 ? {preferred_index: plannedRoadIndex} : {}),
+      ...(!learner ? {opponent: 'v2'} : {})};
   }
   const state = episode.session.state;
   const ended = state.game.phase === 'ended';
   return {done: true, ended, win: ended && state.game.winnerId === episode.learner,
     score: score(state, episode.learner, true),
-    ...(episode.roadTrial ? {roads_built_on_plan: episode.roadsBuilt,
+    ...(episode.roadTrial ? {road_intervention: !!episode.roadTried, roads_built_on_plan: episode.roadsBuilt,
       holds_longest_road: state.game.longestRoad?.playerId === episode.learner} : {})};
 }
 
 function handle(message) {
   switch (message.op) {
     case 'reset': {
-      const {seed, seat} = message;
+      const {seed, seat, opponents = 'standard', useRoad = false, fullGame = false} = message;
+      if (!['standard', 'v2'].includes(opponents)) throw Error('Unsupported opponents');
       const id = 'rl-' + seed;
       const rng = createEntropy({rngState: seed, idCounter: 0}, id, 0);
       const scenario = generateScenario('random-island', rng.randomInt);
       const seats = Array.from({length: 3}, (_, i) => ({id: 'p' + i, name: 'Synthetic seat ' + i, kind: 'human', level: 'standard'}));
       episode = {session: newCatan(id, seats, rng, scenario, true), dice: rng, effects: rng,
-        learner: 'p' + seat, memory: new Map(), steps: 0, limit: 2500, remaining: 0};
+        learner: 'p' + seat, memory: new Map(), steps: 0, limit: 2500, remaining: 0,
+        useRoad, useV2: opponents === 'v2', roadTrial: fullGame, roadsBuilt: 0};
       return advance();
     }
     case 'step': {
       if (!pending || !Number.isInteger(message.index) || !pending.actions[message.index]) throw Error('Invalid candidate index');
       apply(pending.actor, pending.actions[message.index]);
       if (pending.plannedRoadIndex === message.index) episode.roadsBuilt++;
-      if (episode.remaining > 0) episode.remaining--;
+      if (pending.actor === episode.learner && episode.remaining > 0) episode.remaining--;
       return advance();
     }
     case 'capture': {
