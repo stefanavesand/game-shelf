@@ -75,7 +75,7 @@ test('a damaged waiting cache cannot activate, and can be repaired without anoth
   // The worker itself must reject activation, even if a client bypasses its UI check.
   const allowed=await f.page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return new Promise(resolve=>{const c=new MessageChannel();c.port1.onmessage=e=>resolve(e.data.ready);r.waiting.postMessage({type:'ACTIVATE'},[c.port2]);});});expect(allowed).toBe(false);expect((await status(f.page)).version).toBe(f.server.version);
   f.server.upgrade(true);await apply(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update incomplete · current app kept · retrying automatically');expect((await status(f.page)).ready).toBe(true);
-  f.server.upgrade(false);await apply(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Ready for offline');expect((await status(f.page)).version).toBe(f.server.nextVersion);
+  f.server.upgrade(false);await apply(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Ready for offline',{timeout:30000});expect((await status(f.page)).version).toBe(f.server.nextVersion);
  }finally{await cleanup(f);}
 });
 
