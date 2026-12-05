@@ -4,12 +4,12 @@ New [Catan](https://stefanavesand.github.io/game-shelf/play/) games offer **Easy
 
 | Difficulty | Policy |
 |---|---|
-| Easy | The original Normal heuristic (`heuristic-1.1.0`) |
+| Easy | The existing Easy strategic profile |
 | Normal | The existing Standard strategic profile |
 | Hard | Road Plan, with the original v3 actor |
 
 The selected difficulty applies to every bot in a new game. Release 0.15.16
-puts Road Plan under Hard. Existing games, including older strategic Easy, heuristic Hard, and
+puts Road Plan under Hard. Existing games, including older heuristic Hard and
 mixed Road Plan games, retain their original assignments.
 
 ## Runtime

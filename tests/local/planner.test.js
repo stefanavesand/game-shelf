@@ -58,8 +58,8 @@ test('difficulties use the shipped bot policies and persist robber options',asyn
   assert.equal(p.view.state.game.settings.friendlyRobber,friendlyRobber);assert.equal(p.members[1].level,level);
   while(p.view.choices.length)p=await humanStep(c,p);p=await c.refresh({botBudget:1});
   const g=f.data.games[p.roomId],entry=Object.values(g.botMemory)[0];
-  if(level==='easy'){assert.equal(g.easyModel,'heuristic-1.1.0');assert.equal(entry,undefined);}
-  else{assert.equal(entry.profileHash,profileHash);assert.equal(g.hardModel,level==='hard'?'experimental-road-plan-v1':undefined);}
+  const expected=level==='easy'?(await import('../../play/bots/easy-profile.js')).profileHash:profileHash;
+  assert.equal(entry.profileHash,expected);assert.equal(g.hardModel,level==='hard'?'experimental-road-plan-v1':undefined);
   const restored=await f.client().inspect();assert.equal(restored.packet.view.state.game.settings.friendlyRobber,friendlyRobber);assert.equal((await c.games())[0].botLevel,level);
  }
  const {profile:standard}=await import('../../play/bots/profile.js'),{readFile}=await import('node:fs/promises');assert.deepEqual(standard,JSON.parse(await readFile(new URL('../../experiments/bots/strategy-on.json',import.meta.url))));

@@ -283,22 +283,22 @@ test('an altered full-message echo preserves pending delivery until the correct 
  const bad=createRelayClient({...options,transport:{request:async(body,p)=>{const reply=await transport.request(body,p);if(body.message?.type==='game.command')reply.result.message.message.payload.command.amount=999;return reply;}}});await assert.rejects(bad.command({type:'ADD',amount:2}),e=>e.code==='INVALID_RECEIPT');assert.equal((await store.load('alice',server.channelId)).game.revision,0);assert.equal((await client.sync()).game.state.value,2);
 });
 
-test('new Easy and Hard rooms use their assigned bots and existing rooms keep their profiles',async t=>{
+test('new Hard rooms use Road Plan and existing Hard rooms keep their strategic profile',async t=>{
  browserLocks(t);
  const {createOnlineGameClient}=await import('../../play/relay/game-client.js');
  const {createPlannerRunner}=await import('../../play/bots/client.js');
  const {botDecision}=await import('../../play/catan/rules/index.js');
- for(const level of ['easy','hard'])for(const legacy of [false,true]){
+ for(const legacy of [false,true]){
   const server=fakeRelay({members:['alice']}),store=createMemoryStore(),runner=createPlannerRunner({workerFactory:null}),levels=[];
   const planner={decide(view,...args){levels.push(view.seats.find(s=>s.id===view.you).level);return runner.decide(view,...args);}};
   const make=()=>createOnlineGameClient({planner,store,transport:server.transport(),auth:{savedIdentity:()=>({user:{id:'alice'}}),identity:async()=>({user:{id:'alice'}})}});
-  let client=make(),packet=await client.execute('create',{name:'Alice',botLevel:level},{botBudget:0});
-  assert.equal(packet.lobby.botLevel,level);
-  if(legacy){const index=await store.load('alice','@index');delete index.rooms[server.channelId][level==='easy'?'easyModel':'hardModel'];await store.save(index);}
+  let client=make(),packet=await client.execute('create',{name:'Alice',botLevel:'hard'},{botBudget:0});
+  assert.equal(packet.lobby.botLevel,'hard');
+  if(legacy){const index=await store.load('alice','@index');delete index.rooms[server.channelId].hardModel;await store.save(index);}
   packet=await client.execute('start',{roomId:server.channelId},{botBudget:0});
   while(packet.view.choices.length)packet=await client.execute('command',{roomId:server.channelId,expectedRevision:packet.revision,action:botDecision(packet.view,'standard')},{botBudget:0});
   client=make();packet=await client.refresh({botBudget:1});
-  assert.deepEqual(levels,legacy?[level]:level==='hard'?['standard']:[]);
-  assert.ok(packet.members.filter(member=>member.kind==='bot').every(member=>member.level===level));
+  assert.deepEqual(levels,[legacy?'hard':'standard']);
+  assert.ok(packet.members.filter(member=>member.kind==='bot').every(member=>member.level==='hard'));
  }
 });

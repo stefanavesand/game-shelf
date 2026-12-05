@@ -1,4 +1,3 @@
-import {legacyNormalAction, LEGACY_NORMAL_BOT} from '../bots/legacy-normal.js';
 import {decideRoadPlan} from '../bots/road-plan.js';
 import {ROAD_PLAN_MODEL} from '../bots/experimental/policy.js';
 import {digest} from './protocol.js';
@@ -33,7 +32,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
   const intent=index.intent,l=lobby(index);
   if(intent.stage==='profile'){await l.mutate('profile.set',{displayName:intent.args.name||'Player'});intent.stage='channel';await save(index);}
   const result=await l.mutate(intent.op==='create'?'channel.create':'channel.join',intent.op==='create'?{}:{inviteToken:intent.args.inviteToken});
-  index.current=result.channelId;index.rooms[result.channelId]={lastPlayedAt:now(),inviteToken:result.inviteToken||intent.args.inviteToken,botLevel:intent.args.botLevel||'standard',friendlyRobber:intent.args.friendlyRobber??true,playerCount:intent.args.playerCount??3,seed:intent.lobbySeed??null,scenario:intent.lobbyScenario||null,manualStart:intent.op==='create',...(intent.hardModel?{hardModel:intent.hardModel}:{}),...(intent.easyModel?{easyModel:intent.easyModel}:{}),soloRelay:intent.args.mode==='solo-relay'};index.intent=null;await save(index);return index;
+  index.current=result.channelId;index.rooms[result.channelId]={lastPlayedAt:now(),inviteToken:result.inviteToken||intent.args.inviteToken,botLevel:intent.args.botLevel||'standard',friendlyRobber:intent.args.friendlyRobber??true,playerCount:intent.args.playerCount??3,seed:intent.lobbySeed??null,scenario:intent.lobbyScenario||null,manualStart:intent.op==='create',...(intent.hardModel?{hardModel:intent.hardModel}:{}),soloRelay:intent.args.mode==='solo-relay'};index.intent=null;await save(index);return index;
  }
  async function binding(index,network){
   if(!index.current)return null;const room=index.rooms[index.current];
@@ -87,8 +86,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
    let result;
    if(!cancellation){
     const view=module.view(state,actor),memory=room.botMemory?.[actor]||null;
-    if(room.easyModel===LEGACY_NORMAL_BOT)result={action:legacyNormalAction(view)};
-    else if(room.hardModel===ROAD_PLAN_MODEL)result=await decideRoadPlan(planner,view,memory,room.roadTrials?.[actor],validate);
+    if(room.hardModel===ROAD_PLAN_MODEL)result=await decideRoadPlan(planner,view,memory,room.roadTrials?.[actor],validate);
     else result=await planner.decide(view,memory,PLANNER_POLICY);
    }
    const command=cancellation??{actor,action:result.action};
@@ -117,7 +115,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
   async execute(op,args={},options={}){try{
    principal=(await auth.identity()).user.id;let index=await read(principal);
    if(op==='create'||op==='join'){
-    if(!index.intent){const scenario=op==='create'?makeScenario(args.scenario||'classic'):undefined;if(op==='create')module.validateLobby({playerCount:args.playerCount??3,level:args.botLevel||'standard',seed:1,scenario,friendlyRobber:args.friendlyRobber??true});index.intent={op,args,...(op==='create'&&args.botLevel==='hard'?{hardModel:ROAD_PLAN_MODEL}:{}),...(op==='create'&&args.botLevel==='easy'?{easyModel:LEGACY_NORMAL_BOT}:{}),lobbyScenario:scenario||null,lobbySeed:op==='create'?newSeed():null,createdAt:Date.now(),stage:'profile',ids:{profile:id(),channel:id()}};await save(index);}index=await enter(index);return refresh(options);
+    if(!index.intent){const scenario=op==='create'?makeScenario(args.scenario||'classic'):undefined;if(op==='create')module.validateLobby({playerCount:args.playerCount??3,level:args.botLevel||'standard',seed:1,scenario,friendlyRobber:args.friendlyRobber??true});index.intent={op,args,...(op==='create'&&args.botLevel==='hard'?{hardModel:ROAD_PLAN_MODEL}:{}),lobbyScenario:scenario||null,lobbySeed:op==='create'?newSeed():null,createdAt:Date.now(),stage:'profile',ids:{profile:id(),channel:id()}};await save(index);}index=await enter(index);return refresh(options);
    }
    if(!op)return refresh(options);if(args.roomId!==index.current)throw new PlayError('ROOM_SWITCH','The selected game changed.');const bound=await binding(index,true);if(!bound)throw new PlayError('PROTOCOL_ERROR','Choose a game.');
    if(op==='start'){const record=await start(index,bound.replica,bound.room);bound.room.lastPlayedAt=now();await save(index);return progress(index,bound.replica,bound.room,record,options);}

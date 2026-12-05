@@ -2,7 +2,7 @@
 
 ## Bot difficulty — 2026-12-05
 
-For new offline and online games, Easy uses the original Normal heuristic, Normal
+For new offline and online games, Easy uses the existing Easy policy, Normal
 uses the Standard policy, and Hard uses Road Plan. Each existing save keeps its
 original bot policy. See the [bot handoff](CATAN_BOT_HANDOFF.md).
 
