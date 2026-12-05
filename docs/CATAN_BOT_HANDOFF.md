@@ -22,15 +22,20 @@ Historical model manifests record the exact runtime versions used for their expo
 
 ```sh
 npm ci
+npx playwright install chromium
 npm run build
 npm run check
 npm run test:package
 GAME_SHELF_STATIC_ROOT=dist npm run test:browser -- --project=play tests/play/experimental-bot.spec.js
 ```
 
-Recover the exact browser weights and rerun the matchups locally:
+On a fresh checkout, create the Python 3.11 or 3.12 virtual environment before
+recovering the exact browser weights and rerunning the matchups.
 
 ```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r training/catan/requirements.txt
+
 git show cddcc56:training/catan/models/candidate/model.onnx > /tmp/catan-original-v3.onnx
 .venv/bin/python -m training.catan.export_browser_weights /tmp/catan-original-v3.onnx \
   /tmp/catan-original-v3.bin --version v3-original
