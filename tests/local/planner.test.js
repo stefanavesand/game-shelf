@@ -52,13 +52,14 @@ test('an illegal worker proposal cannot commit either state or its new plan',asy
  const bad={async decide(v,m){const d=await planner.decide(v,m);return {...d,action:{type:'NOT_A_CATAN_ACTION'}};}},f=fixture({planner:bad}),c=f.client();let p=await c.execute('create',{name:'Human',botLevel:'standard'},{botBudget:0});while(p.view.choices.length)p=await humanStep(c,p);const before=structuredClone(f.data);await assert.rejects(c.refresh({botBudget:1}));assert.deepEqual(f.data,before);
 });
 
-test('Easy, Standard and Hard use their own strategic profiles and persist robber options',async()=>{
- const {botProfile}=await import('../../play/bots/decision.js');
+test('difficulties use the shipped bot policies and persist robber options',async()=>{
  for(const level of ['easy','standard','hard'])for(const friendlyRobber of [true,false]){
   const f=fixture({planner:createPlannerRunner({workerFactory:null})}),c=f.client();let p=await c.execute('create',{name:'Human',botLevel:level,friendlyRobber},{botBudget:0});
   assert.equal(p.view.state.game.settings.friendlyRobber,friendlyRobber);assert.equal(p.members[1].level,level);
   while(p.view.choices.length)p=await humanStep(c,p);p=await c.refresh({botBudget:1});
-  const g=f.data.games[p.roomId],entry=Object.values(g.botMemory)[0],v={...p.view,you:entry.actor};const selected=await botProfile(v);assert.equal(entry.profileHash,selected.profileHash);assert.equal(selected.profile.level,level);
+  const g=f.data.games[p.roomId],entry=Object.values(g.botMemory)[0];
+  if(level==='easy'){assert.equal(g.easyModel,'heuristic-1.1.0');assert.equal(entry,undefined);}
+  else{assert.equal(entry.profileHash,profileHash);assert.equal(g.hardModel,level==='hard'?'experimental-road-plan-v1':undefined);}
   const restored=await f.client().inspect();assert.equal(restored.packet.view.state.game.settings.friendlyRobber,friendlyRobber);assert.equal((await c.games())[0].botLevel,level);
  }
  const {profile:standard}=await import('../../play/bots/profile.js'),{readFile}=await import('node:fs/promises');assert.deepEqual(standard,JSON.parse(await readFile(new URL('../../experiments/bots/strategy-on.json',import.meta.url))));

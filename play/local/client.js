@@ -1,3 +1,5 @@
+import {legacyNormalAction, LEGACY_NORMAL_BOT} from '../bots/legacy-normal.js';
+import {decideRoadPlan} from '../bots/road-plan.js';
 import {botDecision as legacyBotDecision} from '../catan/rules/index.js';
 import {botOfferCancellation,eligibleTradeBot} from '../bots/trade-timing.js';
 import {observeThefts,privateThefts} from '../core/private-events.js';
@@ -41,7 +43,18 @@ export function createLocalClient({planner=createPlannerRunner(),storage=createL
    for(let i=0;i<Math.min(8,botBudget);i++){
    const actor=tradeActor?(eligibleTradeBot(game.state.snapshot,tradeActor,tradeOfferId)?tradeActor:null):module.botActor(game.state);if(!actor)return;let command={actor},memories,goalTrial,roadTrial;
    if(!game.botPolicy&&tradeActor)command={actor,action:legacyBotDecision(module.view(game.state,actor),game.state.snapshot.seats.find(seat=>seat.id===actor).level)};
-   if(game.botPolicy){
+   const hard=game.hardModel===ROAD_PLAN_MODEL;
+   if(game.easyModel===LEGACY_NORMAL_BOT){
+    command={actor,action:legacyNormalAction(module.view(game.state,actor))};
+   }else if(hard){
+    const view=module.view(game.state,actor);
+    let result;
+    try{result=await decideRoadPlan(planner,view,game.botMemory?.[actor]||null,game.roadTrials?.[actor],
+      action=>module.apply(game.state,'p1',{actor,action},{},{coordinatorId:'p1'}));}
+    catch(error){throw new PlayError('BOT_FAILURE',error.message);}
+    command={actor,action:result.action};memories={...game.botMemory,[actor]:result.memory};
+    if(result.roadTrial)game.roadTrials={...game.roadTrials,[actor]:result.roadTrial};
+   }else if(game.botPolicy){
     const view=module.view(game.state,actor);
     const model=experimentalSeats(game).includes(actor)?game.experimentalBot:null;
     goalTrial=model===GOAL_RANKER_MODEL?{used:false,remaining:0,...game.goalTrial}:null;
@@ -75,7 +88,7 @@ export function createLocalClient({planner=createPlannerRunner(),storage=createL
     try{lib.persistent=globalThis.navigator?.storage?.persist?await navigator.storage.persist():false;}catch{lib.persistent=false;}
     const roster=state.snapshot.seats.filter(seat=>seat.kind==='bot');
     const experimentalSeat=mixed?roster[config.seed%roster.length].id:null;
-    const g={lastPlayedAt:now(),artifact:CATAN_ARTIFACT.compatibilityId,state,hash:await digest(state),botPolicy:PLANNER_POLICY,botMemory:{},botMemoryHash:await digest({}),...(experimental?{experimentalBot:experimental,...(mixed?{experimentalSeats:[experimentalSeat]}:{})}:{})};lib.games[roomId]=g;lib.current=roomId;lib.local=true;await storage.save(lib);local=true;await bots(lib,g,options);return packet(g);
+    const g={lastPlayedAt:now(),artifact:CATAN_ARTIFACT.compatibilityId,state,hash:await digest(state),botPolicy:PLANNER_POLICY,botMemory:{},botMemoryHash:await digest({}),...(args.botLevel==='hard'?{hardModel:ROAD_PLAN_MODEL}:{}),...(args.botLevel==='easy'?{easyModel:LEGACY_NORMAL_BOT}:{}),...(experimental?{experimentalBot:experimental,...(mixed?{experimentalSeats:[experimentalSeat]}:{})}:{})};lib.games[roomId]=g;lib.current=roomId;lib.local=true;await storage.save(lib);local=true;await bots(lib,g,options);return packet(g);
    }
    const g=lib.games[lib.current];if(!g||args.roomId!==lib.current)throw new PlayError('PROTOCOL_ERROR','Choose a saved local game.');await verify(g);
    if(args.expectedRevision!==g.state.snapshot.revision)return {ok:false,apiVersion:1,error:{code:'revision_conflict',message:'The game changed. Review your action again.'}};

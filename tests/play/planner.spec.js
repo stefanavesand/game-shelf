@@ -2,7 +2,7 @@ import {test,expect} from './account-fixture.js';
 test('Standard uses strategic workers and saved plans reload offline',async({browser})=>{
  test.setTimeout(60000);
  const context=await browser.newContext(),page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
- try{await page.goto('/game-shelf/play/#home');await page.getByRole('button',{name:'New game',exact:true}).click();await expect(page.locator('#bot-level option')).toHaveText(['Easy','Standard','Hard']);await expect(page.getByLabel('Robber rule')).toHaveValue('friendly');
+ try{await page.goto('/game-shelf/play/#home');await page.getByRole('button',{name:'New game',exact:true}).click();await expect(page.locator('#bot-level option')).toHaveText(['Easy','Normal','Hard']);await expect(page.getByLabel('Robber rule')).toHaveValue('friendly');
   await page.getByLabel('Play mode').selectOption('solo');await page.getByLabel('Bot level').selectOption('standard');await page.getByRole('button',{name:'Start solo game',exact:true}).click();await expect(page.locator('#board')).toBeVisible();
   // Starting order is randomized: a bot may act before any human board targets exist.
   // Drive either order through the same local session; bots use real module workers.

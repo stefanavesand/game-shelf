@@ -4,7 +4,7 @@ An independent board-game collection, starting with a private Catan-style intern
 
 ## Local and online play
 
-[Open Catan](https://stefanavesand.github.io/game-shelf/play/). Start a three- or four-player offline Solo game or invite friends to an online lobby. Choose **Standard + Road Plan** in Solo to play with the learned bot alongside Standard bots. For installation, see the [offline play guide](docs/OFFLINE_SOLO.md).
+[Open Catan](https://stefanavesand.github.io/game-shelf/play/). Start a three- or four-player offline Solo game or invite friends to an online lobby. Choose **Hard** for Road Plan, or **Normal** for the established Standard bot. For installation, see the [offline play guide](docs/OFFLINE_SOLO.md).
 
 The [Catan bot handoff](docs/CATAN_BOT_HANDOFF.md) explains the shipped policy, its benchmark, and how to reproduce or extend it. See the [experiment record](docs/EXPERIMENTAL_SOLO_BOT.md) for research history.
 

@@ -1,3 +1,7 @@
+import {legacyNormalAction, LEGACY_NORMAL_BOT} from '../bots/legacy-normal.js';
+import {decideRoadPlan} from '../bots/road-plan.js';
+import {ROAD_PLAN_MODEL} from '../bots/experimental/policy.js';
+import {digest} from './protocol.js';
 import {botOfferCancellation,eligibleTradeBot} from '../bots/trade-timing.js';
 import {observeThefts,privateThefts} from '../core/private-events.js';
 import {createPlannerRunner} from '../bots/client.js';
@@ -29,7 +33,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
   const intent=index.intent,l=lobby(index);
   if(intent.stage==='profile'){await l.mutate('profile.set',{displayName:intent.args.name||'Player'});intent.stage='channel';await save(index);}
   const result=await l.mutate(intent.op==='create'?'channel.create':'channel.join',intent.op==='create'?{}:{inviteToken:intent.args.inviteToken});
-  index.current=result.channelId;index.rooms[result.channelId]={lastPlayedAt:now(),inviteToken:result.inviteToken||intent.args.inviteToken,botLevel:intent.args.botLevel||'standard',friendlyRobber:intent.args.friendlyRobber??true,playerCount:intent.args.playerCount??3,seed:intent.lobbySeed??null,scenario:intent.lobbyScenario||null,manualStart:intent.op==='create',soloRelay:intent.args.mode==='solo-relay'};index.intent=null;await save(index);return index;
+  index.current=result.channelId;index.rooms[result.channelId]={lastPlayedAt:now(),inviteToken:result.inviteToken||intent.args.inviteToken,botLevel:intent.args.botLevel||'standard',friendlyRobber:intent.args.friendlyRobber??true,playerCount:intent.args.playerCount??3,seed:intent.lobbySeed??null,scenario:intent.lobbyScenario||null,manualStart:intent.op==='create',...(intent.hardModel?{hardModel:intent.hardModel}:{}),...(intent.easyModel?{easyModel:intent.easyModel}:{}),soloRelay:intent.args.mode==='solo-relay'};index.intent=null;await save(index);return index;
  }
  async function binding(index,network){
   if(!index.current)return null;const room=index.rooms[index.current];
@@ -55,8 +59,19 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
   const humans=orderedMembers(room).slice(0,options.playerCount).map((m,i)=>({id:m.playerId,name:m.displayName||`Player ${i+1}`}));
   try{return await replica.begin(catanConfig(humans,{...options,diceMode:'host-random-v1'}));}catch(error){if(error.code!=='NOT_CREATOR')throw error;record=await replica.sync();if(!record.game)throw error;return record;}
  }
+ // The candidate state hash ties the plan change to the authoritative committed move.
+ async function settleRoadPlan(index,room,record){
+  const pending=room.pendingRoadPlan;
+  if(!pending||record.outbox.length||!record.game)return;
+  if(!record.halt&&record.game.hashes[pending.revision]===pending.hash){
+   room.roadTrials={...room.roadTrials,[pending.actor]:pending.progress};
+   room.botMemory={...room.botMemory,[pending.actor]:pending.memory};
+  }
+  delete room.pendingRoadPlan;await save(index);
+ }
  async function progress(index,replica,room,record,options={}){
-  if(!record){const before=(await replica.state()).game?.revision;record=await replica.sync();if(record.game&&record.game.revision!==before)return packet(index,room,record);}
+  if(!record){const before=(await replica.state()).game?.revision;record=await replica.sync();await settleRoadPlan(index,room,record);if(record.game&&record.game.revision!==before)return packet(index,room,record);}
+  else await settleRoadPlan(index,room,record);
   if(!record.game&&room.creatorId===index.principalId){
    if(room.manualStart&&!record.lobby)record=await replica.configure({playerCount:room.playerCount||3,level:room.botLevel||'standard',seed:room.seed||newSeed(),friendlyRobber:room.friendlyRobber??false,...(room.scenario?{scenario:room.scenario}:{})});
    if(room.soloRelay&&!record.game)record=await start(index,replica,room);
@@ -64,13 +79,31 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
    if(!room.manualStart&&!record.lobby&&room.members.length===2)record=await start(index,replica,room);
   }
   for(let i=0;i<Math.min(8,options.botBudget??8)&&record.game&&!record.halt&&!record.outbox.length&&room.creatorId===index.principalId;i++){
-   const state=record.game.state;
+   const {state,revision,hash}=record.game;
    const cancellation=options.expireOfferId?botOfferCancellation(state.snapshot,options.expireOfferId):null;
    const actor=options.tradeActor?(eligibleTradeBot(state.snapshot,options.tradeActor,options.tradeOfferId)?options.tradeActor:null):module.botActor(state);
    if(options.expireOfferId?!cancellation:!actor)break;
-   const result=cancellation?null:await planner.decide(module.view(state,actor),room.botMemory?.[actor]||null,PLANNER_POLICY);
+   const validate=action=>module.apply(state,index.principalId,{actor,action},{},{coordinatorId:room.creatorId});
+   let result;
+   if(!cancellation){
+    const view=module.view(state,actor),memory=room.botMemory?.[actor]||null;
+    if(room.easyModel===LEGACY_NORMAL_BOT)result={action:legacyNormalAction(view)};
+    else if(room.hardModel===ROAD_PLAN_MODEL)result=await decideRoadPlan(planner,view,memory,room.roadTrials?.[actor],validate);
+    else result=await planner.decide(view,memory,PLANNER_POLICY);
+   }
    const command=cancellation??{actor,action:result.action};
-   try{record=await replica.command(command,{}, {revision:record.game.revision,hash:record.game.hash});if(result&&!record.outbox.length&&!record.halt){room.botMemory={...room.botMemory,[actor]:result.memory};await save(index);}}catch(error){if(error.code!=='STALE_GAME')throw error;record=await replica.sync();}
+   if(result?.roadTrial){
+    room.pendingRoadPlan={actor,revision:revision+1,hash:await digest(validate(result.action)),
+      progress:result.roadTrial,memory:result.memory};
+    await save(index);
+   }
+   try{
+    record=await replica.command(command,{}, {revision,hash});
+    if(result?.memory&&!result.roadTrial&&!record.outbox.length&&!record.halt&&record.game.revision>revision){
+     room.botMemory={...room.botMemory,[actor]:result.memory};await save(index);
+    }
+   }catch(error){if(error.code!=='STALE_GAME')throw error;record=await replica.sync();}
+   await settleRoadPlan(index,room,record);
    if(cancellation||options.tradeActor)break;
   }
   return packet(index,room,record);
@@ -84,7 +117,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
   async execute(op,args={},options={}){try{
    principal=(await auth.identity()).user.id;let index=await read(principal);
    if(op==='create'||op==='join'){
-    if(!index.intent){const scenario=op==='create'?makeScenario(args.scenario||'classic'):undefined;if(op==='create')module.validateLobby({playerCount:args.playerCount??3,level:args.botLevel||'standard',seed:1,scenario,friendlyRobber:args.friendlyRobber??true});index.intent={op,args,lobbyScenario:scenario||null,lobbySeed:op==='create'?newSeed():null,createdAt:Date.now(),stage:'profile',ids:{profile:id(),channel:id()}};await save(index);}index=await enter(index);return refresh(options);
+    if(!index.intent){const scenario=op==='create'?makeScenario(args.scenario||'classic'):undefined;if(op==='create')module.validateLobby({playerCount:args.playerCount??3,level:args.botLevel||'standard',seed:1,scenario,friendlyRobber:args.friendlyRobber??true});index.intent={op,args,...(op==='create'&&args.botLevel==='hard'?{hardModel:ROAD_PLAN_MODEL}:{}),...(op==='create'&&args.botLevel==='easy'?{easyModel:LEGACY_NORMAL_BOT}:{}),lobbyScenario:scenario||null,lobbySeed:op==='create'?newSeed():null,createdAt:Date.now(),stage:'profile',ids:{profile:id(),channel:id()}};await save(index);}index=await enter(index);return refresh(options);
    }
    if(!op)return refresh(options);if(args.roomId!==index.current)throw new PlayError('ROOM_SWITCH','The selected game changed.');const bound=await binding(index,true);if(!bound)throw new PlayError('PROTOCOL_ERROR','Choose a game.');
    if(op==='start'){const record=await start(index,bound.replica,bound.room);bound.room.lastPlayedAt=now();await save(index);return progress(index,bound.replica,bound.room,record,options);}

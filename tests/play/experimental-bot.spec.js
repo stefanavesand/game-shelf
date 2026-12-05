@@ -71,17 +71,15 @@ for (const version of ['v2', 'v3']) {
   });
 }
 
-test('new games offer Road Plan only in offline Solo and hide test options', async ({page}) => {
+test('new games offer only Easy, Normal and Hard', async ({page}) => {
   await page.goto(root + '#home');
   await page.getByRole('button', {name: 'New game', exact: true}).click();
   const mode = page.getByLabel('Play mode', {exact: true});
   const level = page.getByLabel('Bot level', {exact: true});
   expect(await mode.locator('option').evaluateAll(options => options.map(option => option.value))).toEqual(['friends', 'solo']);
-  expect(await level.locator('option').evaluateAll(options => options.map(option => option.value))).toEqual(['easy', 'standard', 'hard']);
+  await expect(level.locator('option')).toHaveText(['Easy', 'Normal', 'Hard']);
   await mode.selectOption('solo');
-  expect(await level.locator('option').evaluateAll(options => options.map(option => option.value))).toEqual(['easy', 'standard', 'hard', 'mixed-road']);
-  await level.selectOption('mixed-road');
-  await mode.selectOption('friends');
+  await expect(level.locator('option')).toHaveText(['Easy', 'Normal', 'Hard']);
   await expect(level).toHaveValue('standard');
 });
 
@@ -93,11 +91,12 @@ test('Road Plan and retired policies keep their bot assignments on offline resum
     await page.goto(root + '#home');
     await expect(page.locator('#offline-status')).toHaveText('Ready for offline', {timeout: 30000});
     await context.setOffline(true);
-    await page.getByRole('button', {name: 'New game', exact: true}).click();
-    await page.getByLabel('Play mode').selectOption('solo');
-    await page.getByLabel('Game size').selectOption('4');
-    await page.getByLabel('Bot level').selectOption('mixed-road');
-    await page.getByRole('button', {name: 'Start solo game', exact: true}).click();
+    await page.evaluate(async () => {
+      const {client} = await import('./session.js');
+      await client.execute('create', {mode: 'solo', playerCount: 4, botLevel: 'mixed-road'}, {botBudget: 0});
+    });
+    await page.goto(root + '#game');
+    await page.reload();
     const roster = page.locator('.game-screen .players');
     await expect(roster.getByText('Road Plan', {exact: true})).toHaveCount(1);
     await expect(roster.getByText('Standard', {exact: true})).toHaveCount(2);
@@ -137,9 +136,10 @@ test('Road Plan and retired policies keep their bot assignments on offline resum
 for (const [label, model, weights, level] of [
   ['Model v3', 'experimental-solo-v3', 'solo-v3.bin', 'mixed-v3'],
   ['Goal Ranker', 'experimental-goal-ranker-v1', 'solo-v3-original.bin', 'mixed-goal'],
-  ['Road Plan', 'experimental-road-plan-v1', 'solo-v3-original.bin', 'mixed-road']
+  ['Road Plan', 'experimental-road-plan-v1', 'solo-v3-original.bin', 'mixed-road'],
+  ['Hard', undefined, 'solo-v3-original.bin', 'hard']
 ]) {
-  test(`a mixed ${label} Solo game completes offline with the saved bot assignment`, async ({browser}) => {
+  test(`a ${label} Solo game completes offline with the saved bot assignment`, async ({browser}) => {
     test.setTimeout(120000);
     const context = await browser.newContext();
     try {
@@ -165,7 +165,7 @@ for (const [label, model, weights, level] of [
         };
         let client = createLocalClient(options);
         let packet = await client.execute('create', {name: 'Human', botLevel: level});
-        const experimentalSeats = packet.experimentalSeats;
+        const assignment = packet.experimentalSeats ?? packet.members.filter(s => s.kind === 'bot' && s.level === 'hard').map(s => s.id);
         let resumed = false;
         for (let step = 0; step < 1000 && packet.status !== 'ended'; step++) {
           if (packet.view.choices.length) {
@@ -181,7 +181,9 @@ for (const [label, model, weights, level] of [
           if (!resumed && packet.revision > 50) {
             client = createLocalClient(options);
             packet = await client.resume(packet.roomId, {botBudget: 0});
-            resumed = packet.experimentalBot === model && experimentalSeats.length === 1 && packet.experimentalSeats.join() === experimentalSeats.join();
+            const seats = packet.experimentalSeats ?? packet.members.filter(s => s.kind === 'bot' && s.level === 'hard').map(s => s.id);
+            resumed = packet.experimentalBot === model && assignment.length === (level === 'hard' ? 2 : 1)
+              && seats.join() === assignment.join();
           }
         }
         const modelFetches = performance.getEntriesByType('resource').filter(entry => entry.name.endsWith('/' + weights)).length;

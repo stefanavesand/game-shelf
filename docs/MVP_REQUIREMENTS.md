@@ -1,5 +1,11 @@
 # Private MVP requirements — agreed product baseline
 
+## Bot difficulty — 2026-12-05
+
+For new offline and online games, Easy uses the original Normal heuristic, Normal
+uses the Standard policy, and Hard uses Road Plan. Each existing save keeps its
+original bot policy. See the [bot handoff](CATAN_BOT_HANDOFF.md).
+
 ## Live multiplayer feedback — 2026-11-20
 
 Add optional device-local game sounds, shorter one-direction dice feedback, usable online offer review and recipient-only stolen-resource details. Reduce redundant relay requests while retaining delivery safeguards. See [implementation and backend performance proposal](ONLINE_FEEDBACK.md).

@@ -1,5 +1,7 @@
 # Bot levels and Friendly robber — 0.15.0
 
+For the current Easy, Normal, and Hard assignments, see the [Catan bot handoff](CATAN_BOT_HANDOFF.md). This page records the original profile release.
+
 Owner-approved: the 0.14 Strategic Planner becomes Standard. Easy and Hard share its policy and use the proposed parameter profiles; they are initial difficulty candidates, not calibrated strength guarantees. Both Solo and online lobbies offer Easy, Standard and Hard. Planner/experimental and the old runtime profile versions are removed from the product.
 
 ## Profiles

@@ -1,12 +1,20 @@
 # Catan bot handoff
 
-The supported learned bot is **Road Plan**. In [Catan](https://stefanavesand.github.io/game-shelf/play/), choose **New game → Solo offline → Standard + Road Plan** to seat one Road Plan bot. Standard fills the other bot seats. Easy, Standard, and Hard remain available. Online bot seats use their selected heuristic difficulty.
+New [Catan](https://stefanavesand.github.io/game-shelf/play/) games offer **Easy**, **Normal**, and **Hard** in offline Solo and online lobbies.
 
-Release 0.15.15 removes Model v1, Model v2, Model v3, Goal Ranker, and the backend connection test from New Game. Existing games retain their model assignments and their ability to resume. Older model assets and labels support those saves.
+| Difficulty | Policy |
+|---|---|
+| Easy | The original Normal heuristic (`heuristic-1.1.0`) |
+| Normal | The existing Standard strategic profile |
+| Hard | Road Plan, with the original v3 actor |
+
+The selected difficulty applies to every bot in a new game. Release 0.15.16
+puts Road Plan under Hard. Existing games, including older strategic Easy, heuristic Hard, and
+mixed Road Plan games, retain their original assignments.
 
 ## Runtime
 
-- [Local Solo client](../play/local/client.js) assigns the Road Plan seat and commits the bot's action, planner memory, and road-plan progress together. Its saved policy ID is `experimental-road-plan-v1`.
+- [Local Solo client](../play/local/client.js) commits each Hard bot's action, planner memory, and road-plan progress together. New games pin `experimental-road-plan-v1`. The [online host](../play/relay/game-client.js) uses the same policy and attaches any changed progress to the confirmed command's resulting state hash. Guests replay the host's commands through the existing relay.
 - [Policy adapter](../play/bots/experimental/policy.js) takes an immediately winning build when available. It then uses the original v3 actor to rank legal economic actions, with the established Standard planner handling the other phases and actions.
 - [Road search](../training/catan/road-goal.mjs) finds a legal route of up to two edges that would claim Longest Road. At the first eligible economic decision at six or more victory points, Road Plan commits for up to three economic decisions. It builds the next planned edge when legal and affordable. A completed or obstructed route ends the intervention. The browser build copies this module into the packaged runtime.
 - [Browser inference](../play/bots/experimental/inference.js) verifies the byte hash of the float32 actor and uses the learner's projected observation and legal choices. Standard is the fallback if the model fails to load or score. The bot uses its own hand and visible board information. Opponent holdings and the future deck or dice stay outside the model inputs.
