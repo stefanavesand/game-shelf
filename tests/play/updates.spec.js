@@ -250,7 +250,12 @@ test('a failed download is retried and installed automatically after connectivit
 
 test('a damaged active offline package repairs automatically without an update action',async({browser})=>{
  const f=await open(browser);try{
-  await f.page.evaluate(async version=>{await (await caches.open('game-shelf-offline-'+version)).delete(new URL('./help.js',location.href).href);},f.server.version);expect((await status(f.page)).ready).toBe(false);
+  // Keep startup's background check from repairing the file before we inspect the damage.
+  f.server.setFailure(true);
+  const removed=await f.page.evaluate(async version=>(await caches.open('game-shelf-offline-'+version)).delete(new URL('./help.js',location.href).href),f.server.version);
+  expect(removed).toBe(true);
+  await expect.poll(async()=>(await status(f.page)).ready).toBe(false);
+  f.server.setFailure(false);
   await f.page.clock.install();await f.page.clock.fastForward(61000);await f.page.evaluate(()=>window.dispatchEvent(new Event('online')));await expect(async()=>expect((await status(f.page)).ready).toBe(true)).toPass({timeout:60000});expect((await status(f.page)).version).toBe(f.server.version);
  }finally{await cleanup(f);}
 });
