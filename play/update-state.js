@@ -1,4 +1,4 @@
-// Shared read-only save audit and update metadata for windows and classic workers.
+// Shared save audit, targeted cleanup, and update metadata for windows and classic workers.
 // Game snapshots/identities are never copied into the worker cache or messages.
 self.GameShelfUpdateState=(()=>{
  const META='game-shelf-update-v1';

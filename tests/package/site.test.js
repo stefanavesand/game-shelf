@@ -6,7 +6,7 @@ const root=new URL('../../',import.meta.url),dist=new URL('dist/',root),manifest
 test('the public package includes required entrypoints and excludes development/private files',async()=>{
   const paths=manifest.files.map(f=>f.path);
   for(const required of ['index.html','recovery/index.html','recovery/recovery.js','play/index.html','play/app.js','play/core/client.js','prototype/index.html','ui/art.js','diagnostics/bots/index.html','diagnostics/bots/worker.js','diagnostics/bots/fixtures.js'])assert.ok(paths.includes(required),required);
-  const weights=['play/bots/experimental/solo-v1.bin','play/bots/experimental/solo-v2.bin','play/bots/experimental/solo-v3.bin'];
+  const weights=['play/bots/experimental/solo-v1.bin','play/bots/experimental/solo-v2.bin','play/bots/experimental/solo-v3.bin','play/bots/experimental/solo-v3-original.bin','play/bots/experimental/goal-ranker.bin'];
   for(const name of weights)assert.ok(paths.includes(name));
   for(const name of paths.filter(name=>!weights.includes(name)))assert.match(name,/^(index\.html|(?:play|ui|prototype|recovery|diagnostics\/bots)\/[a-zA-Z0-9_./-]+\.(?:html|css|js|svg|png|webp|webmanifest))$/);
   const actual=[];

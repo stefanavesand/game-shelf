@@ -232,3 +232,18 @@ continuations completed. These results cover one intervention per game
 against Standard. They do not establish stronger full-game play or performance
 against shipped v2. The goal ranker is an experimental ONNX artifact in
 `training/catan/models/goal-ranker/`.
+
+### Goal Ranker playtest
+
+Release 0.15.13 adds **Standard + Goal Ranker (Experimental)** to offline
+Solo. The ranked seat uses original v3's frozen economic move scorer and the
+exported goal head. On its first eligible economic decision at six or more
+points, it compares the planner's goal with the best available goals of
+other types. A selected alternative conditions at most three economic
+decisions. Saved games retain their model assignment and intervention state.
+The earlier v3 and v2 options remain available.
+
+The browser packages the actor and goal head as verified float32 weights.
+The head shares the actor's original v3 observation encoder. Its archived
+single-intervention benchmark measured 62/164 wins versus 61/164 with the
+original planner, so the option is for playtesting.

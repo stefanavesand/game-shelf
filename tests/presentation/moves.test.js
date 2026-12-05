@@ -44,11 +44,22 @@ test('the approved short gap cannot truncate long rolls, flights or piece moves'
  let time=0;const pacer=createMovePacer({now:()=>time}),p={ok:true,roomId:'long',revision:1,view:{history:[{message:'build settlement'}]},botWorkPending:true};pacer.observe(p);time=300;assert.equal(pacer.takeBudget(p),0);time=2949;assert.equal(pacer.takeBudget(p),0);time=2950;assert.equal(pacer.takeBudget(p),1);
 });
 
-test('trade responses wait a stable random 2–5 seconds without sleeping or rerolling on refresh',()=>{
- for(const [random,expected]of [[0,2000],[1,5000]]){let time=0,draws=0;const p={ok:true,roomId:'trade',revision:1,botWorkPending:true,view:{offer:{id:'offer'},history:[]}},pacer=createMovePacer({now:()=>time,random:()=>{draws++;return random;}});
-  assert.equal(pacer.takeBudget(p),0);time=1000;assert.equal(pacer.remaining(p),expected-1000);assert.equal(draws,1);time=expected-1;assert.equal(pacer.takeBudget(p),0);time++;assert.equal(pacer.takeBudget(p),1);assert.equal(pacer.takeBudget(p),0);
-  p.revision++;pacer.observe(p);assert.equal(pacer.remaining(p),expected);assert.equal(draws,2);
- }
+test('bots draw independent response times and offers expire after five seconds',()=>{
+ let time=0,draws=0;const store=new Map(),storage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
+ const seats=[{id:'one',kind:'bot'},{id:'two',kind:'bot'},{id:'three',kind:'bot'},{id:'human',kind:'human'}];
+ const packet={ok:true,roomId:'trade',revision:1,botTradeCoordinator:true,botWorkPending:true,view:{seats,
+  offer:{id:'offer',from:'three',recipients:['one','two','human'],responses:{}},history:[]}};
+ const pacer=createMovePacer({now:()=>time,random:()=>[1,0][draws++],storage});
+ assert.equal(pacer.takeTrade(packet),null);
+ time=2500;assert.deepEqual(pacer.takeTrade(packet),{tradeActor:'two',tradeOfferId:'offer'});
+ packet.revision++;packet.view.offer.responses.two='declined';
+ const resumed=createMovePacer({now:()=>time,random:()=>assert.fail('Offer timing should persist'),storage});
+ assert.equal(resumed.remaining(packet),2250);assert.equal(draws,2);
+ time=4750;assert.deepEqual(resumed.takeTrade(packet),{tradeActor:'one',tradeOfferId:'offer'});
+ packet.revision++;packet.view.offer.responses.one='declined';packet.botWorkPending=false;
+ time=4999;assert.equal(resumed.takeTrade(packet),null);assert.equal(resumed.hasTradeWork(packet),true);
+ time=5000;assert.deepEqual(resumed.takeTrade(packet),{expireOfferId:'offer'});
+ packet.view.offer=null;assert.equal(resumed.hasTradeWork(packet),false);
 });
 test('only a sole mandatory legal theft is automatic',async()=>{
  const {automaticSteal}=await import('../../play/presentation/forced-action.js'),a={type:'STEAL_RESOURCE',victimId:'a'},v={state:{game:{phase:'robber-steal'}},choices:[a]};assert.deepEqual(automaticSteal(v),a);assert.equal(automaticSteal({...v,choices:[]}),null);assert.equal(automaticSteal({...v,choices:[a,{...a,victimId:'b'}]}),null);assert.equal(automaticSteal({...v,state:{game:{phase:'main'}}}),null);assert.equal(automaticSteal(null),null);

@@ -111,8 +111,8 @@ test('Experimental is offered only for offline Solo and survives offline reload'
   }
 });
 
-for (const [level, version] of [['mixed', 'v2'], ['mixed-v3', 'v3']]) {
-  test(`mixed Solo saves and displays one Model ${version} bot alongside Standard bots`, async ({browser}) => {
+for (const [level, label, model] of [['mixed', 'Model v2', 'experimental-solo-v2'], ['mixed-v3', 'Model v3', 'experimental-solo-v3'], ['mixed-goal', 'Goal Ranker', 'experimental-goal-ranker-v1']]) {
+  test(`mixed Solo saves and displays one ${label} bot alongside Standard bots`, async ({browser}) => {
     const context = await browser.newContext();
     try {
       await context.route(/^https:\/\//, route => route.abort());
@@ -125,15 +125,15 @@ for (const [level, version] of [['mixed', 'v2'], ['mixed-v3', 'v3']]) {
       await page.getByLabel('Bot level').selectOption(level);
       await page.getByRole('button', {name: 'Start solo game', exact: true}).click();
       const roster = page.locator('.game-screen .players');
-      await expect(roster.getByText(`Model ${version}`, {exact: true})).toHaveCount(1);
+      await expect(roster.getByText(label, {exact: true})).toHaveCount(1);
       await expect(roster.getByText('Standard', {exact: true})).toHaveCount(2);
       const inspect = () => page.evaluate(async () => (await (await import('./session.js')).client.inspect()).packet);
       const before = await inspect();
-      expect(before.experimentalBot).toBe(`experimental-solo-${version}`);
+      expect(before.experimentalBot).toBe(model);
       expect(before.experimentalSeats).toHaveLength(1);
       expect(before.members.filter(member => member.kind === 'bot')).toHaveLength(3);
       await page.reload();
-      await expect(roster.getByText(`Model ${version}`, {exact: true})).toHaveCount(1);
+      await expect(roster.getByText(label, {exact: true})).toHaveCount(1);
       const after = await inspect();
       expect(after.roomId).toBe(before.roomId);
       expect(after.experimentalSeats).toEqual(before.experimentalSeats);
@@ -156,55 +156,118 @@ for (const [level, version] of [['mixed', 'v2'], ['mixed-v3', 'v3']]) {
   });
 }
 
-test('a mixed Model v3 Solo game completes offline with the saved bot assignment', async ({browser}) => {
-  test.setTimeout(120000);
+for (const [label, model, weights, level] of [
+  ['Model v3', 'experimental-solo-v3', 'solo-v3.bin', 'mixed-v3'],
+  ['Goal Ranker', 'experimental-goal-ranker-v1', 'solo-v3-original.bin', 'mixed-goal']
+]) {
+  test(`a mixed ${label} Solo game completes offline with the saved bot assignment`, async ({browser}) => {
+    test.setTimeout(120000);
+    const context = await browser.newContext();
+    try {
+      await context.route(/^https:\/\//, route => route.abort());
+      const page = await context.newPage();
+      await page.goto(root + '#home');
+      await expect(page.locator('#offline-status')).toHaveText('Ready for offline', {timeout: 30000});
+      await context.setOffline(true);
+      const result = await page.evaluate(async ({model, weights, level}) => {
+        const {createLocalClient, createLocalStorage} = await import('./local/client.js');
+        const {botDecision} = await import('./catan/rules/index.js');
+        const {createEntropy} = await import('./catan/entropy.js');
+        const options = {
+          storage: createLocalStorage({owner: () => 'experimental-test'}),
+          seed: () => 37,
+          id: () => 'experimental-browser-test',
+          effects(state, command) {
+            if (command.action.type !== 'ROLL_DICE') return {};
+            const seed = (state.entropy.rngState ^ Math.imul(state.snapshot.revision + 1, 0x9e3779b1)) >>> 0 || 1;
+            const rng = createEntropy({rngState: seed, idCounter: 0}, state.snapshot.id, state.snapshot.revision);
+            return {dice: [rng.randomInt(6) + 1, rng.randomInt(6) + 1]};
+          }
+        };
+        let client = createLocalClient(options);
+        let packet = await client.execute('create', {name: 'Human', botLevel: level});
+        const experimentalSeats = packet.experimentalSeats;
+        let resumed = false;
+        for (let step = 0; step < 1000 && packet.status !== 'ended'; step++) {
+          if (packet.view.choices.length) {
+            packet = await client.execute('command', {
+              roomId: packet.roomId,
+              expectedRevision: packet.revision,
+              action: botDecision(packet.view, 'standard')
+            });
+            if (!packet.ok) throw Error(JSON.stringify(packet.error));
+          } else {
+            packet = await client.refresh();
+          }
+          if (!resumed && packet.revision > 50) {
+            client = createLocalClient(options);
+            packet = await client.resume(packet.roomId, {botBudget: 0});
+            resumed = packet.experimentalBot === model && experimentalSeats.length === 1 && packet.experimentalSeats.join() === experimentalSeats.join();
+          }
+        }
+        const modelFetches = performance.getEntriesByType('resource').filter(entry => entry.name.endsWith('/' + weights)).length;
+        return {status: packet.status, resumed, modelFetches};
+      }, {model, weights, level});
+      expect(result).toEqual({status: 'ended', resumed: true, modelFetches: 1});
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+
+test('the browser goal ranker reproduces the archived ONNX logits', async ({browser}) => {
+  const fixtures = JSON.parse(readFileSync(new URL('../../training/catan/models/goal-ranker/parity-fixtures.json', import.meta.url)));
   const context = await browser.newContext();
   try {
-    await context.route(/^https:\/\//, route => route.abort());
     const page = await context.newPage();
     await page.goto(root + '#home');
-    await expect(page.locator('#offline-status')).toHaveText('Ready for offline', {timeout: 30000});
-    await context.setOffline(true);
-    const result = await page.evaluate(async () => {
-      const {createLocalClient, createLocalStorage} = await import('./local/client.js');
-      const {botDecision} = await import('./catan/rules/index.js');
-      const {createEntropy} = await import('./catan/entropy.js');
-      const options = {
-        storage: createLocalStorage({owner: () => 'experimental-test'}),
-        seed: () => 37,
-        id: () => 'experimental-browser-test',
-        effects(state, command) {
-          if (command.action.type !== 'ROLL_DICE') return {};
-          const seed = (state.entropy.rngState ^ Math.imul(state.snapshot.revision + 1, 0x9e3779b1)) >>> 0 || 1;
-          const rng = createEntropy({rngState: seed, idCounter: 0}, state.snapshot.id, state.snapshot.revision);
-          return {dice: [rng.randomInt(6) + 1, rng.randomInt(6) + 1]};
+    const scores = await page.evaluate(async rows => {
+      const {rankGoals} = await import('./bots/experimental/inference.js');
+      return Promise.all(rows.map(({observation, goals}) =>
+        Promise.all(observation.map((features, index) => rankGoals(features, goals[index])))));
+    }, fixtures);
+    for (const [i, batch] of scores.entries()) {
+      for (const [j, row] of batch.entries()) {
+        const expected = fixtures[i].logits[j];
+        expect(row).toHaveLength(expected.length);
+        for (const [k, score] of row.entries()) {
+          expect(Math.abs(score - expected[k])).toBeLessThanOrEqual(0.0002 * (1 + Math.abs(expected[k])));
         }
-      };
-      let client = createLocalClient(options);
-      let packet = await client.execute('create', {name: 'Human', botLevel: 'mixed-v3'});
-      const experimentalSeats = packet.experimentalSeats;
-      let resumed = false;
-      for (let step = 0; step < 1000 && packet.status !== 'ended'; step++) {
-        if (packet.view.choices.length) {
-          packet = await client.execute('command', {
-            roomId: packet.roomId,
-            expectedRevision: packet.revision,
-            action: botDecision(packet.view, 'standard')
-          });
-          if (!packet.ok) throw Error(JSON.stringify(packet.error));
-        } else {
-          packet = await client.refresh();
-        }
-        if (!resumed && packet.revision > 50) {
-          client = createLocalClient(options);
-          packet = await client.resume(packet.roomId, {botBudget: 0});
-          resumed = packet.experimentalBot === 'experimental-solo-v3' && experimentalSeats.length === 1 && packet.experimentalSeats.join() === experimentalSeats.join();
-        }
+        expect(row.indexOf(Math.max(...row))).toBe(expected.indexOf(Math.max(...expected)));
       }
-      const modelFetches = performance.getEntriesByType('resource').filter(entry => entry.name.endsWith('/solo-v3.bin')).length;
-      return {status: packet.status, resumed, modelFetches};
-    });
-    expect(result).toEqual({status: 'ended', resumed: true, modelFetches: 1});
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+
+test('the ranked bot uses its one goal choice at an eligible late-game position', async ({browser}) => {
+  const fixtures = JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/experimental-solo-v3-parity.json.gz', import.meta.url))));
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto(root + '#home');
+    const result = await page.evaluate(async rows => {
+      const {createPlannerRunner} = await import('./bots/client.js');
+      const {GOAL_RANKER_MODEL, experimentalAction} = await import('./bots/experimental/policy.js');
+      const planner = createPlannerRunner();
+      for (const {view} of rows) {
+        const seat = view.state.players.players.find(player => player.id === view.you);
+        seat.victoryPoints = 6;
+        const proposal = await planner.decide(view, null, undefined, {key: null});
+        const trial = {used: false, remaining: 0};
+        const action = await experimentalAction(view, proposal.action, () => {}, {
+          model: GOAL_RANKER_MODEL, goal: proposal.goal, goalChoices: proposal.goalChoices, goalTrial: trial
+        });
+        if (trial.used) return {legal: view.choices.some(candidate => JSON.stringify(candidate) === JSON.stringify(action)),
+          remaining: trial.remaining};
+      }
+      return null;
+    }, fixtures.filter(fixture => fixture.actions.length > 1));
+    expect(result?.legal).toBe(true);
+    expect([0, 2]).toContain(result.remaining);
   } finally {
     await context.close();
   }

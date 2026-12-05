@@ -1,7 +1,7 @@
 /* Offline app shell only: never cache identities or API responses. */
 importScripts('./offline-assets.js','./update-state.js');
 const ROOT=new URL('../',self.registration.scope),NAME='game-shelf-offline-'+self.OFFLINE_VERSION;
-const FILES=[...self.OFFLINE_ASSETS,{path:'play/offline-assets.js',sha256:'c14aabcc3fe7bcc8b3ed319462d88b6e724be3874f9b7e33d894cc8569214a79'}];
+const FILES=[...self.OFFLINE_ASSETS,{path:'play/offline-assets.js',sha256:'d43a9e2eef3e38b240e86e35e65d3c29d48f718913acf036781b69a837e375d2'}];
 const url=path=>new URL(path,ROOT).href;
 async function valid(response,hash){if(!response?.ok)return false;const value=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());return Array.from(new Uint8Array(value),b=>b.toString(16).padStart(2,'0')).join('')===hash;}
 async function verified(){
@@ -37,21 +37,27 @@ async function download(){
  })();
  try{await downloadTask;}finally{downloadTask=null;}
 }
-// A UI repair for the already-active engine cannot make old saves less compatible.
-// Continue auditing storage formats and unresolved intents/outboxes in either case.
-async function sameActiveEngine(){
- const worker=self.registration.active;if(!worker)return false;
- return new Promise(resolve=>{const c=new MessageChannel(),timer=setTimeout(()=>{c.port1.close();resolve(false);},3000);c.port1.onmessage=e=>{clearTimeout(timer);c.port1.close();resolve(e.data?.engine===self.OFFLINE_ENGINE);};try{worker.postMessage({type:'INFO'},[c.port2]);}catch{clearTimeout(timer);c.port1.close();resolve(false);}});
-}
 self.addEventListener('install',event=>event.waitUntil((async()=>{
+ await download();
  try{await navigator.locks.request('game-shelf-app-lifecycle',{mode:'exclusive'},async()=>{
-  if(!await self.GameShelfUpdateState.compatible(self.OFFLINE_ENGINE,{ignoreEnginePins:await sameActiveEngine()}))throw Error('Saved games or pending moves block this update');
+  if(!await self.GameShelfUpdateState.compatible(self.OFFLINE_ENGINE,{ignoreEnginePins:true}))throw Error('Pending moves block this update');
   await self.GameShelfUpdateState.setFence({schemaVersion:1,version:self.OFFLINE_VERSION,engine:self.OFFLINE_ENGINE});
  });}catch(error){for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true}))client.postMessage({type:'UPDATE_BLOCKED',engine:self.OFFLINE_ENGINE});throw error;}
- await download();
 })()));
-// Updated workers wait for an explicit safe activation request.
-self.addEventListener('activate',event=>event.waitUntil((async()=>{await self.clients.claim();for(const name of await caches.keys())if(name.startsWith('game-shelf-offline-')&&name!==NAME)await caches.delete(name);})()));
+async function removeObsoleteGames(){
+ const state=self.GameShelfUpdateState;
+ const policies=self.OFFLINE_BOT_POLICIES??null;
+ const obsolete=await state.incompatible(self.OFFLINE_ENGINE,policies);
+ if(obsolete.length)await state.discardIncompatible(self.OFFLINE_ENGINE,obsolete,policies);
+}
+// Also handle activation when the browser closes its last app window.
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ if(!await verified())throw Error('Offline verification failed before activation.');
+ await removeObsoleteGames();
+ await self.GameShelfUpdateState.clearFence(self.OFFLINE_VERSION);
+ await self.clients.claim();
+ for(const name of await caches.keys())if(name.startsWith('game-shelf-offline-')&&name!==NAME)await caches.delete(name);
+})()));
 // The requesting window has already fenced its own work. Other open windows
 // must confirm that they are idle; suspended/older clients make us wait safely.
 async function otherWindowsIdle(sender){
@@ -69,7 +75,12 @@ self.addEventListener('message',event=>{
   const type=event.data?.type;
   if(type==='REPAIR'){try{await download();}catch{/* Keep the current app; report verification failure below. */}}
   let ready=type==='CHECK'?await checkCache():['REPAIR','ACTIVATE'].includes(type)?await verified():false;
-  if(type==='ACTIVATE'&&ready)ready=await otherWindowsIdle(event.source);
+  if(type==='ACTIVATE'&&ready){
+   try{
+    ready=await otherWindowsIdle(event.source)&&await self.GameShelfUpdateState.compatible(self.OFFLINE_ENGINE,{ignoreEnginePins:true});
+    if(ready)await removeObsoleteGames();
+   }catch{ready=false;}
+  }
   event.ports[0]?.postMessage({version:self.OFFLINE_VERSION,engine:self.OFFLINE_ENGINE,breaking:self.OFFLINE_BREAKING===true,releaseVersion:self.OFFLINE_RELEASE||null,ready});
   if(type==='ACTIVATE'&&ready)await self.skipWaiting();
  })());

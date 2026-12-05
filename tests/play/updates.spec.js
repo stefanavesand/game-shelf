@@ -48,21 +48,29 @@ for(const workerOnly of [false,true])test(`a failed ${workerOnly?'worker-only':'
   await f.context.setOffline(true);await f.page.reload();await expect(f.page.locator('#connection')).toHaveText('Local · saved');const after=await f.page.evaluate(async()=>{const {client}=await import('./session.js');const p=(await client.inspect()).packet;return {room:p.roomId,revision:p.revision};});expect(after).toEqual(before);
  }finally{await cleanup(f);}
 });
-test('a complete compatible update waits until home and preserves the unfinished game after activation',async({browser})=>{
- const f=await open(browser);try{const before=await solo(f.page);f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installs automatically on Home');await apply(f.page);await expect(f.page.locator('#offline-status')).toContainText('Update waiting · finish the game or return home');expect((await status(f.page)).version).toBe(f.server.version);
-  await f.page.getByRole('link',{name:'Game Shelf home',exact:true}).click();await apply(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Ready for offline');expect((await status(f.page)).version).toBe(f.server.nextVersion);
-  await f.context.setOffline(true);await f.page.getByRole('button',{name:'Resume game',exact:true}).click();await expect(f.page.locator('#connection')).toHaveText('Local · saved');const after=await f.page.evaluate(async()=>{const {client}=await import('./session.js');const p=(await client.inspect()).packet;return {room:p.roomId,revision:p.revision};});expect(after).toEqual(before);
+test('a compatible update discovered on resume preserves the open game and announces the release',async({browser})=>{
+ const f=await open(browser,{automatic:true});try{
+  const before=await solo(f.page);f.server.upgrade(false);
+  await f.page.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+  await expect.poll(()=>f.page.evaluate(()=>self.OFFLINE_VERSION)).toBe(f.server.nextVersion);
+  await expect(f.page.getByRole('status').filter({hasText:'Updated to test-auto'})).toBeVisible();
+  await f.context.setOffline(true);await f.page.reload();await expect(f.page.locator('#connection')).toHaveText('Local · saved');
+  const after=await f.page.evaluate(async()=>{const {client}=await import('./session.js');const p=(await client.inspect()).packet;return {room:p.roomId,revision:p.revision};});
+  expect(after).toEqual(before);
  }finally{await cleanup(f);}
 });
-test('an incompatible engine cannot install over a pinned game, including after the last window closes',async({browser})=>{
- const f=await open(browser,{differentEngine:true});try{const before=await solo(f.page);await f.page.getByRole('link',{name:'Game Shelf home',exact:true}).click();f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toContainText('Update blocked');expect((await status(f.page)).version).toBe(f.server.version);expect(await f.page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting)).toBe(false);
-  await f.page.close();f.page=await f.context.newPage();await f.page.goto(f.server.url+'#home');expect((await status(f.page)).version).toBe(f.server.version);expect(await f.page.evaluate(async()=>{const {client}=await import('./session.js');return (await client.inspect()).packet.roomId;})).toBe(before.room);
-  await expect(f.page.getByRole('heading',{name:'Remove incompatible games?',exact:true})).toBeVisible();await f.page.getByRole('button',{name:'Keep for now',exact:true}).click();await f.page.getByRole('button',{name:'Abandon game',exact:true}).click();await f.page.getByRole('dialog').getByRole('button',{name:'Abandon game',exact:true}).click();await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installs automatically on Home');await apply(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Ready for offline');expect((await status(f.page)).version).toBe(f.server.nextVersion);
+test('a startup update removes incompatible saved games and keeps the account',async({browser})=>{
+ const f=await open(browser,{differentEngine:true,automatic:true});try{
+  const before=await solo(f.page);f.server.upgrade(false);await f.page.reload();
+  await expect.poll(()=>f.page.evaluate(()=>self.OFFLINE_VERSION)).toBe(f.server.nextVersion);
+  await expect(f.page.getByRole('button',{name:'New game',exact:true})).toBeEnabled();
+  expect(await f.page.evaluate(async room=>{const {client}=await import('./session.js');return (await client.games()).some(game=>game.roomId===room);},before.room)).toBe(false);
+  await expect(f.page.getByRole('dialog',{name:'Remove incompatible games?'})).toHaveCount(0);
  }finally{await cleanup(f);}
 });
 
 test('a damaged waiting cache cannot activate, and can be repaired without another release',async({browser})=>{
- const f=await open(browser);try{f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installs automatically on Home');
+ const f=await open(browser);try{f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installing automatically');
   await f.page.evaluate(async version=>{await (await caches.open('game-shelf-offline-'+version)).delete(new URL('./help.js',location.href).href);},f.server.nextVersion);
   // The worker itself must reject activation, even if a client bypasses its UI check.
   const allowed=await f.page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return new Promise(resolve=>{const c=new MessageChannel();c.port1.onmessage=e=>resolve(e.data.ready);r.waiting.postMessage({type:'ACTIVATE'},[c.port2]);});});expect(allowed).toBe(false);expect((await status(f.page)).version).toBe(f.server.version);
@@ -91,7 +99,7 @@ test('a cache miss rejects newer module bytes, shows recovery, and resumes after
 });
 
 async function actorPage(f){const page=await f.context.newPage();await page.goto(f.server.url+'#home');await expect(page.locator('#connection')).toHaveText('Up to date');return page;}
-async function pendingUpdate(f){f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installs automatically on Home');}
+async function pendingUpdate(f){f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installing automatically');}
 const lifecycleKey='game-shelf-app-lifecycle';
 
 test('another window cannot update while a real session creation waits to save',async({browser})=>{
@@ -138,7 +146,7 @@ test('a lost online acknowledgment blocks another window update until the origin
   await actor.evaluate(async()=>{const {client}=await import('./session.js');await client.refresh();});await pendingUpdate(f);server.loseResponse();
   const error=await actor.evaluate(async()=>{const {client}=await import('./session.js'),p=(await client.inspect()).packet;try{await client.execute('command',{roomId:p.roomId,expectedRevision:p.revision,action:p.view.choices[0]});return null;}catch(e){return e.code;}});expect(error).toBe('NETWORK_UNAVAILABLE');
   await actor.evaluate(async channel=>{const {createRelayStore}=await import('./relay/store.js');const r=await createRelayStore({name:'game-shelf-online-catan-v1'}).load('alice',channel);window.originalIntent=r.outbox[0].request.mutationId;},server.channelId);
-  await apply(f.page);await expect(f.page.locator('#offline-status')).toContainText('Update waiting · finish the game or return home');expect((await status(f.page)).version).toBe(f.server.version);
+  await apply(f.page);await expect(f.page.locator('#offline-status')).toContainText('Update waiting · a move is being saved or sent');expect((await status(f.page)).version).toBe(f.server.version);
   expect(await actor.evaluate(async channel=>{const {createRelayStore}=await import('./relay/store.js'),r=await createRelayStore({name:'game-shelf-online-catan-v1'}).load('alice',channel);return r.outbox.length===1&&r.outbox[0].request.mutationId===window.originalIntent;},server.channelId)).toBe(true);
   const original=await actor.evaluate(()=>window.originalIntent);await actor.evaluate(async()=>{const {client}=await import('./session.js');await client.refresh();});expect(server.messages.filter(m=>m.messageId===original).length).toBe(1);
   await apply(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Ready for offline');expect((await status(f.page)).version).toBe(f.server.nextVersion);
@@ -170,14 +178,14 @@ test('a failed engine download releases its obsolete fence so the previous app c
  }finally{await cleanup(f);}
 });
 
-test('same-engine UI repair installs despite an opaque incompatible save and offers immediate removal',async({browser})=>{
+test('same-engine UI repair installs despite an opaque incompatible save and removes it automatically',async({browser})=>{
  const f=await open(browser);try{
   const before=await solo(f.page);
   await f.page.evaluate(async()=>navigator.locks.request('game-shelf-local-solo',async()=>{const db=await new Promise(resolve=>{const r=indexedDB.open('game-shelf-solo-v1',1);r.onsuccess=()=>resolve(r.result);});await new Promise(resolve=>{const tx=db.transaction('records','readwrite'),store=tx.objectStore('records'),r=store.get('account:alice');r.onsuccess=()=>{const lib=r.result;lib.games[lib.current].artifact='previous-engine-fixture';delete lib.games[lib.current].state.snapshot.state;store.put(lib,'account:alice');};tx.oncomplete=resolve;});db.close();}));
   await f.page.goto(f.server.url+'#home');await f.page.reload();await expect(f.page.getByRole('dialog',{name:'Remove incompatible games?',exact:true})).toBeVisible();
-  f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installs automatically on Home');
-  await f.page.close();f.page=await f.context.newPage();await f.page.goto(f.server.url+'#home');await expect.poll(async()=>(await status(f.page)).version).toBe(f.server.nextVersion);
-  await expect(f.page.getByRole('dialog',{name:'Remove incompatible games?',exact:true})).toBeVisible();await f.page.getByRole('button',{name:'Remove old games',exact:true}).click();await expect(f.page.getByRole('button',{name:'New game',exact:true})).toBeEnabled();
+  f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installing automatically');
+  await apply(f.page);await expect.poll(()=>f.page.evaluate(()=>self.OFFLINE_VERSION)).toBe(f.server.nextVersion);
+  await expect(f.page.getByRole('button',{name:'New game',exact:true})).toBeEnabled();
   expect(await f.page.evaluate(async room=>{const db=await new Promise(resolve=>{const r=indexedDB.open('game-shelf-solo-v1',1);r.onsuccess=()=>resolve(r.result);});const lib=await new Promise(resolve=>{const r=db.transaction('records').objectStore('records').get('account:alice');r.onsuccess=()=>resolve(r.result);});db.close();return {abandoned:lib.games[room].abandoned,artifact:lib.games[room].artifact,revision:lib.games[room].state.snapshot.revision};},before.room)).toEqual({abandoned:true,artifact:'previous-engine-fixture',revision:before.revision});
  }finally{await cleanup(f);}
 });
@@ -186,8 +194,13 @@ test('a declared non-breaking update activates automatically on idle home and ke
  const f=await open(browser,{automatic:true});try{const before=await solo(f.page);await f.page.getByRole('link',{name:'Game Shelf home',exact:true}).click();f.server.upgrade(false);await update(f.page);await expect(async()=>{expect((await status(f.page)).version).toBe(f.server.nextVersion);}).toPass({timeout:60000});await expect(f.page.getByRole('button',{name:'Resume game',exact:true})).toBeEnabled();await f.page.getByRole('button',{name:'Resume game',exact:true}).click();await expect(f.page.locator('#connection')).toHaveText('Local · saved');expect(await f.page.evaluate(async()=>{const {client}=await import('./session.js');const p=(await client.inspect()).packet;return {room:p.roomId,revision:p.revision};})).toEqual(before);}finally{await cleanup(f);}
 });
 
-test('automatic updates wait while a dialog is open, then activate after it closes',async({browser})=>{
- const f=await open(browser,{automatic:true});try{await f.page.getByRole('button',{name:'Help and rules',exact:true}).click();f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installs automatically on Home');expect((await status(f.page)).version).toBe(f.server.version);await expect(f.page.getByRole('dialog')).toBeVisible();await f.page.getByRole('button',{name:'Close panel'}).click();await expect(async()=>{expect((await status(f.page,'INFO')).version).toBe(f.server.nextVersion);}).toPass({timeout:90000});}finally{await cleanup(f);}
+test('automatic updates can activate with a read-only dialog open',async({browser})=>{
+ const f=await open(browser,{automatic:true});try{
+  await f.page.getByRole('button',{name:'Help and rules',exact:true}).click();
+  f.server.upgrade(false);await update(f.page);
+  await expect.poll(()=>f.page.evaluate(()=>self.OFFLINE_VERSION)).toBe(f.server.nextVersion);
+  await expect(f.page.getByRole('dialog')).not.toBeVisible();
+ }finally{await cleanup(f);}
 });
 
 test('a compatible breaking release also installs automatically without confirmation',async({browser})=>{
@@ -204,7 +217,7 @@ test('foreground discovery retries a focus request received during an in-flight 
   await f.page.evaluate(()=>{const original=ServiceWorkerRegistration.prototype.update;let first=true;const gate=new Promise(resolve=>window.releaseDiscovery=resolve);window.discoveryHeld=false;ServiceWorkerRegistration.prototype.update=async function(...args){const result=await original.apply(this,args);if(first){first=false;window.discoveryHeld=true;await gate;}return result;};});
   await f.page.clock.fastForward(31000);await f.page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect.poll(()=>f.page.evaluate(()=>window.discoveryHeld)).toBe(true);
   f.server.upgrade(false);await f.page.clock.fastForward(31000);await f.page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.releaseDiscovery();});
-  await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installs automatically on Home');expect((await status(f.page)).version).toBe(f.server.version);
+  await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installing automatically');expect((await status(f.page)).version).toBe(f.server.version);
  }finally{await f.page.evaluate(()=>window.releaseDiscovery?.()).catch(()=>{});await cleanup(f);}
 });
 
@@ -214,11 +227,14 @@ test('the header has no update or connection controls and sidebar status is read
  }finally{await cleanup(f);}
 });
 
-test('automatic activation waits while another window is playing and resumes after Home',async({browser})=>{
+test('automatic activation reloads an open game in another idle window',async({browser})=>{
  const f=await open(browser,{automatic:true});try{
-  const before=await solo(f.page),home=await f.context.newPage();await home.goto(f.server.url+'#home');await expect(home.locator('#offline-status')).toHaveText('Ready for offline');f.server.upgrade(false);await update(home);
-  await expect(home.locator('#offline-status')).toContainText('Update');await home.waitForTimeout(2000);expect((await status(home)).version).toBe(f.server.version);expect(await f.page.evaluate(()=>self.OFFLINE_VERSION)).toBe(f.server.version);await expect(f.page.locator('#board')).toBeVisible();
-  await f.page.getByRole('link',{name:'Game Shelf home',exact:true}).click();await expect(async()=>{expect((await status(home,'INFO')).version).toBe(f.server.nextVersion);}).toPass({timeout:90000});await expect(home.getByRole('button',{name:'Resume game',exact:true})).toBeVisible();await home.getByRole('button',{name:'Resume game',exact:true}).click();await expect(home.locator('#board')).toBeVisible();expect(await home.evaluate(async()=>{const {client}=await import('./session.js');return (await client.inspect()).packet.roomId;})).toBe(before.room);
+  const before=await solo(f.page),home=await f.context.newPage();await home.goto(f.server.url+'#home');
+  await expect(home.locator('#offline-status')).toHaveText('Ready for offline');
+  f.server.upgrade(false);await update(home);
+  await expect.poll(()=>f.page.evaluate(()=>self.OFFLINE_VERSION)).toBe(f.server.nextVersion);
+  await expect(f.page.locator('#board')).toBeVisible();
+  expect(await f.page.evaluate(async()=>{const {client}=await import('./session.js');return (await client.inspect()).packet.roomId;})).toBe(before.room);
  }finally{await cleanup(f);}
 });
 

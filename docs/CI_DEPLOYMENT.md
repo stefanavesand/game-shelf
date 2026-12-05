@@ -38,3 +38,18 @@ First main run [41631379726](https://github.com/stefanavesand/game-shelf/actions
 ## Release discovery in an open PWA
 
 The foreground app asks the browser to check the service worker at startup, on focus/return/visibility restoration, on restored connectivity and every 60 seconds while visible and online. Automatic network checks are coalesced and limited to one every 30 seconds; they do not run in the iOS background. Timers resume after a back/forward-cache return. No update button is exposed: failed registration/downloads and damaged active packages are retried automatically in the foreground. Discovery does not bypass verified downloads, compatibility checks, pending-move fences or safe activation: updates activate only on idle Home after compatibility verification and confirmation that other open app windows are idle. A breaking flag never bypasses save compatibility checks; a compatible release needs no user confirmation.
+
+## Automatic activation from 0.15.13
+
+Startup and foreground resume request version discovery immediately. A
+verified update can activate from gameplay or a dialog once session work
+and compatible pending moves are clear. Open app windows reload and show a
+short version notice. On activation, the local update code removes obsolete
+game references and quarantines their pending online outboxes. Account
+identity, compatible games, and other players' server copies are preserved.
+If a download fails, its incomplete files cannot trigger cleanup.
+
+Bot trade responses in the foreground use independently sampled 2.5–4.75
+second delays per eligible bot. A bot offer expires after five seconds
+if it is still pending. Accepted offers and offers declined by every
+recipient resolve through the ordinary rules.

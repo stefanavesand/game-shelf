@@ -1,3 +1,4 @@
+import {botOfferCancellation,eligibleTradeBot} from '../bots/trade-timing.js';
 import {observeThefts,privateThefts} from '../core/private-events.js';
 import {createPlannerRunner} from '../bots/client.js';
 import {PLANNER_POLICY} from '../bots/contract.js';
@@ -45,7 +46,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
   if(!record?.game){const config=catanConfig(humans,{...settings,level:settings.level});return {ok:true,apiVersion:1,roomId:index.current,status:'waiting',you:index.principalId,revision:0,members:config.seats,view:null,inviteToken:room.inviteToken,lobby:{playerCount:settings.playerCount,creatorId:room.creatorId,canStart:index.principalId===room.creatorId,friendlyRobber:settings.friendlyRobber??false,botLevel:settings.level,scenario:settings.scenario?'Random Island':'Classic',full:!humans.some(h=>h.id===index.principalId),openSeats:settings.playerCount-humans.length}};}
   const state=record.game.state;
   if(!state.snapshot.seats.some(s=>s.id===index.principalId))return {ok:true,apiVersion:1,roomId:index.current,status:'waiting',you:index.principalId,revision:0,members:state.snapshot.seats,view:null,lobby:{playerCount:state.snapshot.seats.length,creatorId:room.creatorId,canStart:false,full:true,started:true,openSeats:0}};
-  return {ok:true,apiVersion:1,roomId:index.current,status:state.snapshot.state.game.phase==='ended'?'ended':'playing',you:index.principalId,revision:record.game.revision,pendingRandom:pendingRoll(record),relaySolo:room.soloRelay===true,members:state.snapshot.seats,view:withPrivateEvents(module.view(state,index.principalId),record.observations),inviteToken:room.inviteToken,botWorkPending:index.principalId===room.creatorId&&module.hasBotWork(state)};
+  return {ok:true,apiVersion:1,roomId:index.current,status:state.snapshot.state.game.phase==='ended'?'ended':'playing',you:index.principalId,revision:record.game.revision,pendingRandom:pendingRoll(record),relaySolo:room.soloRelay===true,members:state.snapshot.seats,view:withPrivateEvents(module.view(state,index.principalId),record.observations),inviteToken:room.inviteToken,botTradeCoordinator:index.principalId===room.creatorId,botWorkPending:index.principalId===room.creatorId&&module.hasBotWork(state)};
  }
  async function start(index,replica,room){
   if(room.creatorId!==index.principalId)throw new PlayError('NOT_CREATOR','Only the host can start this game.');
@@ -63,9 +64,14 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
    if(!room.manualStart&&!record.lobby&&room.members.length===2)record=await start(index,replica,room);
   }
   for(let i=0;i<Math.min(8,options.botBudget??8)&&record.game&&!record.halt&&!record.outbox.length&&room.creatorId===index.principalId;i++){
-   const actor=module.botActor(record.game.state);if(!actor)break;let command={actor};
-   const result=await planner.decide(module.view(record.game.state,command.actor),room.botMemory?.[command.actor]||null,PLANNER_POLICY);command={actor:command.actor,action:result.action};
-   try{record=await replica.command(command,{}, {revision:record.game.revision,hash:record.game.hash});if(!record.outbox.length&&!record.halt){room.botMemory={...room.botMemory,[command.actor]:result.memory};await save(index);}}catch(error){if(error.code!=='STALE_GAME')throw error;record=await replica.sync();}
+   const state=record.game.state;
+   const cancellation=options.expireOfferId?botOfferCancellation(state.snapshot,options.expireOfferId):null;
+   const actor=options.tradeActor?(eligibleTradeBot(state.snapshot,options.tradeActor,options.tradeOfferId)?options.tradeActor:null):module.botActor(state);
+   if(options.expireOfferId?!cancellation:!actor)break;
+   const result=cancellation?null:await planner.decide(module.view(state,actor),room.botMemory?.[actor]||null,PLANNER_POLICY);
+   const command=cancellation??{actor,action:result.action};
+   try{record=await replica.command(command,{}, {revision:record.game.revision,hash:record.game.hash});if(result&&!record.outbox.length&&!record.halt){room.botMemory={...room.botMemory,[actor]:result.memory};await save(index);}}catch(error){if(error.code!=='STALE_GAME')throw error;record=await replica.sync();}
+   if(cancellation||options.tradeActor)break;
   }
   return packet(index,room,record);
  }
