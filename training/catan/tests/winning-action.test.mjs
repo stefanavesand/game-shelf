@@ -5,6 +5,7 @@ import {createEntropy} from '../../../play/catan/entropy.js';
 import {edgeKey, getHexEdges, getHexVertices} from '../../../play/catan/rules/geometry.js';
 import {updateScores} from '../../../play/catan/rules/scoring.js';
 import {winningBuild} from '../winning-action.js';
+import {longestRoadGoal, remainingRoadGoal} from '../road-goal.mjs';
 import {CONTINUED_SOLO_MODEL, MIXED_SOLO_MODEL, experimentalAction} from '../../../play/bots/experimental/policy.js';
 
 function setup() {
@@ -50,4 +51,21 @@ test('the guard takes a winning city or settlement and ignores nonwinning builds
   settlement.state.game.settings.victoryPoints = 1;
   settlement.state.board.roads = [{edge: getHexEdges({q: 0, r: 0})[0], playerId: 'a'}];
   assert.equal(winningBuild(catanView(settlement, 'a'))?.type, 'BUILD_SETTLEMENT');
+});
+
+test('a Longest Road goal uses a legal route and stops after completion', () => {
+  const game = setup();
+  const ring = getHexEdges({q: 0, r: 0});
+  game.state.board.roads = ring.slice(0, 4).map(edge => ({edge, playerId: 'a'}));
+  updateScores(game.state);
+  const view = catanView(game, 'a');
+  const goal = longestRoadGoal(view);
+  assert.equal(goal.mode, 'claim');
+  assert.equal(goal.targetLength, 5);
+  assert.equal(goal.route.length, 1);
+  assert.equal(goal.cost.brick, 1);
+  assert.ok(view.choices.some(action => action.type === 'BUILD_ROAD' && edgeKey(action.edge) === edgeKey(goal.route[0])));
+  assert.equal(remainingRoadGoal(view, goal, 1), null);
+  view.state.board.roads.push({edge: goal.route[0], playerId: 'b'});
+  assert.equal(remainingRoadGoal(view, goal, 0), null);
 });

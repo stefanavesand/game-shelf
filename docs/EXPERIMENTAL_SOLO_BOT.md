@@ -247,3 +247,38 @@ The browser packages the actor and goal head as verified float32 weights.
 The head shares the actor's original v3 observation encoder. Its archived
 single-intervention benchmark measured 62/164 wins versus 61/164 with the
 original planner, so the option is for playtesting.
+
+### Explicit Longest Road replay experiment
+
+Two cohorts of 48 fresh Random Island boards (4202000–4202047 and
+4202100–4202147) yielded 61 eligible late-game positions and 1,248
+completed continuations against two Standard bots. Original v3 supplied
+economic move scores. The experimental branch committed to a specific legal
+route of at most two roads for up to three economic decisions. It took the
+next road when legal and affordable. The comparison branch used the adaptive
+planner throughout. There were no cutoffs. All sampled positions concerned
+claiming Longest Road. Defense is supported by the route planner, with no
+defense positions in these cohorts.
+
+| Cohort | Sampled worlds | Road plan | Adaptive planner |
+|---|---|---:|---:|
+| Initial, 28 positions | First set | 56/112 | 56/112 |
+| Initial, 28 positions | Confirmation | 60/112 | 53/112 |
+| Replication, 33 positions | First set | 72/132 | 55/132 |
+| Replication, 33 positions | Confirmation | 62/132 | 57/132 |
+| Both cohorts | Confirmation | 122/244 | 110/244 |
+
+Across both confirmation sets, the road branch changed the first move in
+172 of 244 paired worlds and held the award at the finish in 145/244
+versus 108/244. The win-rate difference was +4.9 percentage points
+(descriptive board-bootstrap 95% interval −0.8 to +11.1). On the subset
+with a distinct city alternative, the confirmation branches won 28/48
+versus 26/48. On the subset with a distinct settlement alternative,
+they won 46/88 versus 40/88. These subsets overlap with the adaptive-planner
+comparison and are descriptive.
+
+Both fresh cohorts favor the explicit claim in their confirmation worlds.
+The uncertainty still includes no gain. The result concerns one
+late-game intervention on selected positions against Standard. Full games,
+shipped-v2 opponents and defense require separate evaluation. The cache and
+comparison command are documented in the [training guide](../training/catan/README.md#explicit-longest-road-replay-trial).

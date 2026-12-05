@@ -294,3 +294,26 @@ reserve separate fresh boards for final evaluation.
 
 The archived ranker uses `--margin 0` and the separate confirmation cache
 from board seeds 4201100–4201147. See the [experiment results](../../docs/EXPERIMENTAL_SOLO_BOT.md#frozen-encoder-goal-ranker).
+
+## Explicit Longest Road replay trial
+
+```sh
+python -m training.catan.goal_replay --cache training/catan/runs/road-goal-trial \
+  --longest-road-trial --seed-start 4202000 --seed-count 48 --workers 10
+python -m training.catan.road_trial training/catan/runs/road-goal-trial
+```
+
+Generate a fresh comparison cache with board seeds 4202100–4202147 for the
+replication. Each eligible board supplies one late-game position. The
+planner searches for up to two legal roads that capture the award outright,
+or extend a threatened lead. During the three-decision test window, the
+branch takes the next edge when legal and affordable. Otherwise the frozen
+v3 actor scores legal economic moves with the remaining route as context.
+A completed or obstructed route ends the intervention. The adaptive planner
+and alternate city or settlement branches use the same sampled worlds and
+original v3 move weights.
+
+The summary compares branches within a shared world and resamples entire
+boards for its descriptive interval. Road-trial labels use a new goal kind
+and remain available in the local cache for a future award-aware goal head.
+The existing city/settlement/development ranker still uses its original cache.

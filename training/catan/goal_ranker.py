@@ -50,6 +50,9 @@ def load_dataset(cache):
     if (data['schema'] != SCHEMA or data['manifest_sha256'] != digest(manifest_path)
             or manifest['frozen_model_sha256'] != MODEL_HASH):
         raise ValueError(f'Incompatible cached goals in {cache}.')
+    if manifest.get('longest_road_trial'):
+        raise ValueError('This goal head supports city, settlement, and development goals. '
+                         'The Longest Road cache requires a head with an award-goal feature.')
     return data['examples'], manifest
 
 
