@@ -213,3 +213,56 @@ include discarded cards, last selected settlement targets found unavailable afte
 settlement, planner goal changes, and award ownership at the finish. Goal
 changes can include completed plans. These counts describe the games and
 cannot isolate the cause of a win or loss.
+
+## Reusable goal rollouts
+
+Generate or extend a local cache from the repository root:
+
+```sh
+python -m training.catan.goal_replay --seed-start 4200000 --seed-count 24 --workers 8
+```
+
+The cache lives under ignored `training/catan/runs/goal-replay/`. Each source
+board contributes at most one position with at least six VP, two legal economic
+actions, and two available goal types. Original v3 supplies the move scores
+and Standard fills the opponent seats. The first goal is the adaptive Standard
+planner baseline. For each alternative, the frozen move scorer conditions on
+that plan for up to three learned decisions, falling back when it is unavailable,
+then resumes normal v3 play. The existing goal generator offers settlement,
+city and development targets. Settlement plans can include road routes.
+
+Each alternative shares sampled worlds and dice streams with the baseline.
+The sampler preserves the projected observation and randomizes the hidden
+allocation of hands and unplayed development cards. It uses public counts
+and known cards and does not model inferences from the earlier move history.
+Because branches can reach rolls at different turns, the matched stream
+aligns draws by occurrence. Wins and cutoffs are recorded separately.
+
+- `worlds/` stores simulator-only synthetic snapshots. Keep it local and
+  exclude it from neural inputs.
+- `positions/` stores the projected board, v3 observation vector, and plausible
+  goals. Board seed and revision are grouping metadata. Exclude them from
+  neural inputs.
+- `labels/` stores each branch result, including separate world sets for choosing
+  an alternative and checking it. `dataset.json` joins observable positions
+  to outcome counts and keeps all alternatives from a board in one partition.
+- `manifest.json` pins the label generator, simulator, policy and rollout settings.
+  Running the same command again reuses completed boards. Add new board seeds
+  with the same settings to extend the dataset. Choose a new cache directory
+  to change the labeling method.
+
+A new goal head can call
+`training.catan.goal_replay.load_v3_encoder(cache / 'frozen-v3.onnx')` to get
+the original frozen 945-to-128 observation encoder. Its input feature order
+and width must match v3. A different encoder architecture can use the same
+projected positions and labels with its own feature representation. Evaluate
+rankers on disjoint boards before testing gameplay against the original v3.
+
+The initial 24-board run (4200000–4200023) on the M4 Max saved 18 positions
+and completed 368 branches with zero cutoffs. Four boards with positions
+were assigned to validation. Generation took about 108 seconds and a cached
+rerun took 0.21 seconds. The selection worlds favored an alternative on two
+positions. On eight independent matched worlds from those positions, the
+alternatives won twice and the adaptive planner baseline won zero times.
+One position improved and one tied. This is a pipeline and label-stability
+pilot. A larger dataset is needed to evaluate a goal ranker.
