@@ -10,6 +10,8 @@ import {generateGoals} from '../../scripts/bots/shared-plan-policy.mjs';
 import {ECONOMIC_TYPES} from './features.js';
 import {encodeGoal} from './goal-features.js';
 import {winningBuild} from './winning-action.js';
+import {edgeKey} from '../../play/catan/rules/geometry.js';
+import {longestRoadGoal, remainingRoadGoal} from './road-goal.mjs';
 
 const profile = validateProfile(JSON.parse(readFileSync(new URL('../../experiments/bots/strategy-on.json', import.meta.url))));
 const economic = new Set(ECONOMIC_TYPES);
@@ -83,16 +85,30 @@ function advance() {
       (action.type !== 'BANK_TRADE' || action.give.amount === bankRate(view.state, actor, action.give.resource)));
     if (!actions.some(action => canonical(action) === canonical(standard.action))) actions.push(standard.action);
     let goal = standard.diagnostics?.plan ?? null;
+    let plannedRoadIndex = -1;
     if (episode.remaining > 0) {
-      goal = generateGoals(view, profile.parameters).goals.find(candidate => candidate.key === episode.goal) ?? goal;
+      if (episode.roadPlan) {
+        const road = remainingRoadGoal(view, episode.roadPlan, episode.roadsBuilt);
+        if (road) {
+          goal = road;
+          plannedRoadIndex = actions.findIndex(action => action.type === 'BUILD_ROAD' &&
+            edgeKey(action.edge) === edgeKey(road.route[0]));
+        } else {
+          episode.remaining = 0;
+        }
+      } else {
+        goal = generateGoals(view, profile.parameters).goals.find(candidate => candidate.key === episode.goal) ?? goal;
+      }
     }
-    pending = {actor, view, actions, previous, standard: standard.diagnostics?.plan ?? null};
-    return encodeGoal(view, actions, goal);
+    pending = {actor, view, actions, previous, plannedRoadIndex, standard: standard.diagnostics?.plan ?? null};
+    return {...encodeGoal(view, actions, goal), ...(plannedRoadIndex >= 0 ? {preferred_index: plannedRoadIndex} : {})};
   }
   const state = episode.session.state;
   const ended = state.game.phase === 'ended';
   return {done: true, ended, win: ended && state.game.winnerId === episode.learner,
-    score: score(state, episode.learner, true)};
+    score: score(state, episode.learner, true),
+    ...(episode.roadTrial ? {roads_built_on_plan: episode.roadsBuilt,
+      holds_longest_road: state.game.longestRoad?.playerId === episode.learner} : {})};
 }
 
 function handle(message) {
@@ -110,19 +126,23 @@ function handle(message) {
     case 'step': {
       if (!pending || !Number.isInteger(message.index) || !pending.actions[message.index]) throw Error('Invalid candidate index');
       apply(pending.actor, pending.actions[message.index]);
+      if (pending.plannedRoadIndex === message.index) episode.roadsBuilt++;
       if (episode.remaining > 0) episode.remaining--;
       return advance();
     }
     case 'capture': {
       if (!pending || score(pending.view.state, pending.actor, true) < 6 ||
           pending.actions.length < 2 || !pending.standard) return null;
+      const road = message.requireRoad ? longestRoadGoal(pending.view) : null;
+      if (message.requireRoad && !road) return null;
       const generated = generateGoals(pending.view, profile.parameters).goals;
       // Preserve the planner's chosen target and offer the best distinct goal types.
       const goals = [pending.standard];
-      for (const kind of ['city', 'settlement', 'development']) {
+      for (const kind of (road ? ['city', 'settlement'] : ['city', 'settlement', 'development'])) {
         const alternative = generated.find(goal => goal.kind === kind && goal.kind !== pending.standard.kind);
         if (alternative) goals.push(alternative);
       }
+      if (road) goals.push(road);
       if (goals.length < 2) return null;
       const memory = new Map(episode.memory);
       memory.set(pending.actor, pending.previous);
@@ -130,11 +150,11 @@ function handle(message) {
         steps: episode.steps, idCounter: episode.effects.snapshot().idCounter};
       const {obs} = encodeGoal(pending.view, pending.actions, pending.standard);
       return {snapshot, observation: obs, projected_state: projectedPosition(pending.view), revision: pending.view.revision,
-        goals: goals.map(({key, kind, route, cost, missing, gain, eta, value, vertex}) =>
-          ({key, kind, route, cost, missing, gain, eta: Number.isFinite(eta) ? eta : null, value, vertex}))};
+        goals: goals.map(({key, kind, route, cost, missing, gain, eta, value, vertex, mode, targetLength}) =>
+          ({key, kind, route, cost, missing, gain, eta: Number.isFinite(eta) ? eta : null, value, vertex, mode, targetLength}))};
     }
     case 'branch': {
-      const {snapshot, seed, goal, commitment} = message;
+      const {snapshot, seed, goal, commitment, roadPlan, roadTrial} = message;
       const session = clone(snapshot.session);
       const rng = (state, counter = 0) => createEntropy({rngState: state, idCounter: counter}, session.id, 0);
       const world = rng(seed);
@@ -144,7 +164,7 @@ function handle(message) {
       const nextSeed = () => world.randomInt(0xffffffff) + 1;
       episode = {session, memory: new Map(snapshot.memory), learner: snapshot.learner,
         dice: rng(nextSeed()), effects: rng(nextSeed(), snapshot.idCounter), steps: snapshot.steps,
-        limit: 2500, goal, remaining: commitment};
+        limit: 2500, goal, remaining: commitment, roadPlan, roadTrial, roadsBuilt: 0};
       return advance();
     }
     default:

@@ -39,6 +39,8 @@ class Replay:
     def action(self, state):
         import numpy as np
 
+        if 'preferred_index' in state:
+            return state['preferred_index']
         inputs = dict(observation=np.asarray([state['obs']], dtype=np.float32),
                       candidates=np.asarray([state['features']], dtype=np.float32),
                       mask=np.ones((1, len(state['features'])), dtype=bool))
@@ -73,7 +75,7 @@ def process_board(cache, seed, seat, metadata):
         else:
             state = runner.call(op='reset', seed=seed, seat=seat)
             while not state.get('done'):
-                position = runner.call(op='capture')
+                position = runner.call(op='capture', requireRoad=metadata['longest_road_trial'])
                 if position:
                     break
                 state = runner.call(op='step', index=runner.action(state))
@@ -93,7 +95,9 @@ def process_board(cache, seed, seat, metadata):
             split = 'selection' if repeat < metadata['worlds_per_split'] else 'confirmation'
             for index, goal in enumerate(position['goals']):
                 state = runner.call(op='branch', snapshot=snapshot, seed=world_seed,
-                                    goal=goal['key'], commitment=metadata['commitment'] if index else 0)
+                                    goal=goal['key'], commitment=metadata['commitment'] if index else 0,
+                                    roadTrial=metadata['longest_road_trial'],
+                                    roadPlan=goal if goal['kind'] == 'longest-road' else None)
                 first = None
                 while not state.get('done'):
                     index = runner.action(state)
@@ -110,14 +114,16 @@ def process_board(cache, seed, seat, metadata):
         runner.close()
 
 
-def build(cache, seeds, workers, worlds, commitment):
+def build(cache, seeds, workers, worlds, commitment, longest_road_trial):
     cache.mkdir(parents=True, exist_ok=True)
     identity = source_identity('economic-goal-candidates-v2')
     metadata = dict(schema=SCHEMA, frozen_model_sha256=MODEL_HASH, frozen_model_commit=MODEL_COMMIT,
                     simulator_source_sha256=identity['sha256'],
-                    replay_source_sha256={name: digest(HERE / name) for name in ('goal_replay.py', 'goal_replay.mjs')},
+                    replay_source_sha256={name: digest(HERE / name) for name in
+                                          ('goal_replay.py', 'goal_replay.mjs', 'road-goal.mjs')},
                     worlds_per_split=worlds, commitment=commitment, opponent_policy='standard',
-                    player_count=3, scenario='random-island', friendly_robber=True)
+                    player_count=3, scenario='random-island', friendly_robber=True,
+                    longest_road_trial=longest_road_trial)
     manifest = cache / 'manifest.json'
     if manifest.exists() and canonical(json.loads(manifest.read_text())) != canonical(metadata):
         raise ValueError('Cache settings or sources changed. Choose a new cache directory.')
@@ -185,6 +191,7 @@ def main():
     parser.add_argument('--workers', type=int, default=4)
     parser.add_argument('--worlds-per-split', type=int, default=4)
     parser.add_argument('--commitment', type=int, default=3, help='Learned decisions to condition on the trial goal')
+    parser.add_argument('--longest-road-trial', action='store_true', help='Compare a two-road claim or defense with other plans')
     args = parser.parse_args()
     cache = args.cache.resolve()
     if not cache.is_relative_to(HERE / 'runs'):
@@ -197,7 +204,8 @@ def main():
     with (cache / '.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         results = build(cache, range(args.seed_start, args.seed_start + args.seed_count),
-                        min(args.workers, args.seed_count), args.worlds_per_split, args.commitment)
+                        min(args.workers, args.seed_count), args.worlds_per_split, args.commitment,
+                        args.longest_road_trial)
         cached = [json.loads(path.read_text()) for path in sorted((cache / 'labels').glob('*.json'))]
         export_dataset(cache, cached)
     print(json.dumps(summarize(results), indent=2))
