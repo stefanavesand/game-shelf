@@ -161,6 +161,24 @@ def export(output, model, examples, manifest, evaluation):
         staged.rename(output)
 
 
+def verify_bundle(folder):
+    manifest = json.loads((folder / 'manifest.json').read_text())
+    required = {'model.onnx', 'parity-fixtures.json', 'evaluation.json'}
+    if manifest['schema'] != 'goal-ranker-v1' or set(manifest['files']) != required:
+        raise ValueError('Unexpected goal-ranker artifact schema.')
+    for name, expected in manifest['files'].items():
+        if digest(folder / name) != expected:
+            raise ValueError(f'Goal-ranker artifact hash mismatch: {name}')
+    evaluation = json.loads((folder / 'evaluation.json').read_text())
+    if evaluation['model_sha256'] != manifest['files']['model.onnx']:
+        raise ValueError('Evaluation belongs to another goal ranker.')
+    runtime = ort.InferenceSession(str(folder / 'model.onnx'), providers=['CPUExecutionProvider'])
+    fixtures = json.loads((folder / 'parity-fixtures.json').read_text())
+    for fixture in fixtures:
+        inputs = {key: np.asarray(fixture[key], dtype=np.float32) for key in ('observation', 'goals')}
+        np.testing.assert_allclose(runtime.run(None, inputs)[0], fixture['logits'], rtol=2e-4, atol=2e-4)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cache', type=Path, default=DEFAULT_CACHE)
