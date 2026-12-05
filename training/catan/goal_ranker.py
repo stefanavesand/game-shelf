@@ -99,8 +99,9 @@ def paired_results(cache, examples, model, margin):
     rows = []
     for example in examples:
         goal_rows = example['goals']
-        observation = torch.tensor([example['observation']])
-        features = torch.tensor([[goal_features(goal, index == 0) for index, goal in enumerate(goal_rows)]])
+        observation = torch.tensor([example['observation']], dtype=torch.float32)
+        features = torch.tensor([[goal_features(goal, index == 0) for index, goal in enumerate(goal_rows)]],
+                                dtype=torch.float32)
         with torch.no_grad():
             probabilities = model(observation, features)[0].sigmoid().tolist()
         best = int(np.argmax(probabilities))
