@@ -17,7 +17,8 @@ The actor has a 945-feature observation, a 128-unit encoder, a 184-feature candi
 
 The full-game comparison rotated all three seats across 48 Random Island boards. All 576 games finished. Road Plan won 55/144 versus 45/144 for original v3 against two Standard bots, and 71/144 versus 58/144 against two shipped-v2 bots. The combined paired gain was 8.0 percentage points, with a board-bootstrap 95% interval of +4.2 to +12.2. Classic, four-player strength, and defense of an existing Longest Road award remain open.
 
-Install Node 22 or later and the locked npm dependencies. For the Python lab, use the repository virtual environment with [the pinned requirements](../training/catan/requirements.txt).
+Install Node 22 or later and the locked npm dependencies. For the Python lab, use the repository virtual environment with [the supported dependency ranges](../training/catan/requirements.txt).
+Historical model manifests record the exact runtime versions used for their exports.
 
 ```sh
 npm ci
