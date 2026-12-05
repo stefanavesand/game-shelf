@@ -23,6 +23,21 @@ function shuffle(values, rng) {
   }
 }
 
+function projectedPosition(view) {
+  const {game, board, players} = view.state;
+  const withoutId = ({id, ...rest}) => rest;
+  return {
+    you: view.you,
+    game,
+    board: {...board, buildings: board.buildings.map(withoutId), roads: board.roads.map(withoutId)},
+    players: {...players, players: players.players.map(player => {
+      const {developmentCards, devCardsBoughtThisTurn, sessionToken, ...visible} = player;
+      return {...visible, developmentCards: developmentCards.map(withoutId),
+        devCardsBoughtThisTurnCount: devCardsBoughtThisTurn.length};
+    })}
+  };
+}
+
 function sampleWorld(session, learner, rng) {
   const others = session.state.players.players.filter(player => player.id !== learner);
   const resources = others.flatMap(player => RESOURCES.flatMap(resource => Array(player.resources[resource]).fill(resource)));
@@ -114,7 +129,7 @@ function handle(message) {
       const snapshot = {session: clone(episode.session), memory: [...memory], learner: episode.learner,
         steps: episode.steps, idCounter: episode.effects.snapshot().idCounter};
       const {obs} = encodeGoal(pending.view, pending.actions, pending.standard);
-      return {snapshot, observation: obs, revision: pending.view.revision,
+      return {snapshot, observation: obs, projected_state: projectedPosition(pending.view), revision: pending.view.revision,
         goals: goals.map(({key, kind, route, cost, missing, gain, eta, value, vertex}) =>
           ({key, kind, route, cost, missing, gain, eta: Number.isFinite(eta) ? eta : null, value, vertex}))};
     }
