@@ -68,7 +68,8 @@ def main(argv=None):
                 raise RuntimeError('A training checkpoint exists but no model bundle is committed. Run publish.')
             print('No candidate model yet; training source can be pushed normally.')
             return
-        manifest = verify_bundle(directory, committed=args.committed, runtime=args.runtime)
+        manifest = verify_bundle(directory, committed=args.committed, runtime=args.runtime,
+                                 allow_archived=args.if_present)
         print('Model bundle verified:', manifest['files']['model.onnx']['sha256'])
         return
     # Fail before a long training run if mandatory export dependencies are missing.

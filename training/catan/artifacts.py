@@ -1,17 +1,46 @@
 """Export/verify a small, Git-tracked candidate bundle. Not a production promotion."""
 import copy
+import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
-from .source import ROOT, HERE, FEATURE_SCHEMAS, digest, source_identity, write_json
+from .source import ROOT, HERE, FEATURE_SCHEMAS, canonical, digest, source_identity, write_json
 
 REQUIRED = {'model.onnx', 'evaluation.json', 'parity-fixtures.json'}
 MAX_BYTES = 20 * 1024 * 1024
 
 
-def verify_bundle(directory, committed=False, runtime=False):
+def archived_source(directory, source):
+    """Verify historical provenance only for an unchanged upstream bundle."""
+    relative = str(directory.relative_to(ROOT))
+    commit = source.get('commit') or ''
+    if not re.fullmatch(r'[0-9a-f]{40,64}', commit):
+        return False
+    try:
+        upstream = subprocess.check_output(['git', 'rev-parse', '--verify', '@{upstream}'], cwd=ROOT, stderr=subprocess.DEVNULL, text=True).strip()
+        commands = [
+            ['merge-base', '--is-ancestor', commit, upstream],
+            ['diff', '--quiet', upstream, 'HEAD', '--', relative],
+            ['diff', '--quiet', 'HEAD', '--', relative],
+        ]
+        if any(subprocess.run(['git', *command], cwd=ROOT).returncode for command in commands):
+            return False
+        files = source['files']
+        if not files or hashlib.sha256(canonical(files).encode()).hexdigest() != source['sha256']:
+            return False
+        for name, checksum in files.items():
+            blob = subprocess.check_output(['git', 'show', f'{commit}:{name}'], cwd=ROOT, stderr=subprocess.DEVNULL)
+            if hashlib.sha256(blob).hexdigest() != checksum:
+                return False
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return True
+
+
+def verify_bundle(directory, committed=False, runtime=False, allow_archived=False):
     directory = Path(directory).resolve()
     manifest_path = directory / 'manifest.json'
     manifest = json.loads(manifest_path.read_text())
@@ -34,11 +63,14 @@ def verify_bundle(directory, committed=False, runtime=False):
         total += size
     if total > MAX_BYTES:
         raise ValueError('Candidate exceeds 20 MiB; review before adding a larger model to Git')
-    if any(manifest['source'][k] != source_identity(manifest['feature_schema'])[k] for k in ('sha256', 'files')):
+    identity = source_identity(manifest['feature_schema'])
+    matches_current = all(manifest['source'][k] == identity[k] for k in ('sha256', 'files'))
+    archived = not matches_current and allow_archived and committed and archived_source(directory, manifest['source'])
+    if not (matches_current or archived):
         raise ValueError('Training/encoder/rule source changed since model export')
     if manifest['parity'].get('status') != 'passed' or manifest['parity'].get('positions', 0) < 2:
         raise ValueError('No completed desktop ONNX parity verification')
-    if manifest['source']['files'].get('training/catan/features.js') != digest(HERE / 'features.js'):
+    if not archived and manifest['source']['files'].get('training/catan/features.js') != digest(HERE / 'features.js'):
         raise ValueError('Feature encoder mismatch')
     evaluation = json.loads((directory / 'evaluation.json').read_text())
     if evaluation['checkpoint_sha256'] != manifest['checkpoint_sha256']:

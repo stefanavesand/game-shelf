@@ -24,7 +24,7 @@ The optional hook refuses a push of a missing, stale or uncommitted model when l
 .venv/bin/python -m training.catan.run check-model --committed --if-present
 ```
 
-The check itself needs only standard-library Python. Use `check-model --runtime` for ONNX execution parity after a pull; that requires the installed dependencies.
+The check itself needs only standard-library Python. When an app change advances the rules, the hook can verify a byte-identical upstream bundle against its recorded Git source. Any new or changed bundle must match the current source, and the checkpoint and artifact integrity checks always apply. Use `check-model --committed --runtime` to require current-source compatibility and execute ONNX parity; that requires the installed dependencies.
 
 ## Use local Codex
 

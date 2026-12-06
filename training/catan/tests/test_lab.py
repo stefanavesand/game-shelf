@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 from training.catan.config import configuration
 from training.catan.simulator import Simulator
-from training.catan.source import HERE, source_identity
-from training.catan.artifacts import verify_bundle, REQUIRED
+from training.catan.source import HERE, canonical, source_identity
+from training.catan.artifacts import archived_source, verify_bundle, REQUIRED
 
 
 def js_digest(value):
@@ -55,6 +55,32 @@ class SourceTests(unittest.TestCase):
             (folder / 'model.onnx').write_bytes(b'changed')
             with self.assertRaisesRegex(ValueError, 'checksum mismatch'):
                 verify_bundle(folder)
+
+    def test_archived_source_requires_unchanged_upstream_bundle_and_exact_git_blobs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder = root / 'candidate'
+            folder.mkdir()
+            (folder / 'manifest.json').write_text('upstream fixture')
+            (root / 'rules.js').write_bytes(b'old rules')
+
+            def git(*args):
+                return subprocess.check_output(['git', *args], cwd=root, text=True, stderr=subprocess.DEVNULL).strip()
+
+            git('init', '-b', 'app')
+            git('add', '.')
+            git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-m', 'fixture')
+            git('branch', 'published')
+            git('branch', '--set-upstream-to=published')
+            files = {'rules.js': hashlib.sha256(b'old rules').hexdigest()}
+            source = dict(commit=git('rev-parse', 'HEAD'), files=files,
+                          sha256=hashlib.sha256(canonical(files).encode()).hexdigest())
+            (root / 'rules.js').write_bytes(b'new rules')
+            with patch('training.catan.artifacts.ROOT', root):
+                self.assertTrue(archived_source(folder, source))
+                self.assertFalse(archived_source(folder, {**source, 'sha256': 'incorrect'}))
+                (folder / 'manifest.json').write_text('changed fixture')
+                self.assertFalse(archived_source(folder, source))
 
 
 class BridgeTests(unittest.TestCase):
