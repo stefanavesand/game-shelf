@@ -1,5 +1,9 @@
 # Private MVP requirements — agreed product baseline
 
+## Island Voyage
+
+The [Island Voyage scenario](ISLAND_VOYAGE.md) supports three or four seats in Solo and online play. Easy and Normal use an island-aware bot.
+
 ## Bot difficulty — 2026-12-05
 
 For new offline and online games, Easy uses the existing Easy policy, Normal

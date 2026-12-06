@@ -14,6 +14,7 @@ export function projectView(state, recipientId) {
                 const own = p.id === recipientId;
                 const publicPoints = state.board.buildings.filter(b => b.playerId === p.id)
                     .reduce((total, b) => total + (b.type === 'city' ? 2 : 1), 0)
+                    + (p.islandBonus ?? 0)
                     + (game.longestRoad?.playerId === p.id ? 2 : 0)
                     + (game.largestArmy?.playerId === p.id ? 2 : 0);
                 return {
@@ -25,7 +26,7 @@ export function projectView(state, recipientId) {
                     devCardCount: p.developmentCards.filter(c => !c.isPlayed).length,
                     hasPlayedDevCard: p.hasPlayedDevCard,
                     devCardsBoughtThisTurn: own ? p.devCardsBoughtThisTurn : [],
-                    roadsRemaining: p.roadsRemaining, settlementsRemaining: p.settlementsRemaining,
+                    roadsRemaining: p.roadsRemaining, ...(p.shipsRemaining === undefined ? {} : {shipsRemaining:p.shipsRemaining, islandBonus:p.islandBonus}), settlementsRemaining: p.settlementsRemaining,
                     citiesRemaining: p.citiesRemaining, armySize: p.armySize,
                     longestRoadLength: p.longestRoadLength, victoryPoints: publicPoints + (own ? p.developmentCards.filter(c => c.type === 'victoryPoint' && !c.isPlayed).length : 0),
                     totalResourcesCollected: p.totalResourcesCollected, totalTradesMade: p.totalTradesMade,

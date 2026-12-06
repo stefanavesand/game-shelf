@@ -1,8 +1,10 @@
 // Original base-game scenario configurations. No UI, storage or RNG provider.
+import {ISLAND_SCENARIO,islandTiles} from './islands.js';
 import {generateBeginnerBoard} from './model.js';
 export const SCENARIOS=Object.freeze([
  Object.freeze({id:'classic',version:1,name:'Classic',description:'The fixed beginner island. Standard rules and a familiar starting layout.'}),
- Object.freeze({id:'random-island',version:1,name:'Random Island',description:'Random terrain, number tokens and ports. Red numbers never share an edge. Standard rules.'})
+ Object.freeze({id:'random-island',version:1,name:'Random Island',description:'Random terrain, number tokens and ports. Red numbers never share an edge. Standard rules.'}),
+ Object.freeze({id:ISLAND_SCENARIO,version:1,name:'Island Voyage',description:'Build ships and settle across the sea. Your first overseas settlement earns 2 bonus points. Win at 12 points.'})
 ]);
 const types=['generic','grain','ore','generic','wool','generic','generic','brick','lumber'];
 const adjacent=(a,b)=>Math.max(Math.abs(a.q-b.q),Math.abs(a.r-b.r),Math.abs(a.q+a.r-b.q-b.r))===1;
@@ -10,6 +12,7 @@ const sorted=a=>JSON.stringify([...a].sort());
 const shuffle=(items,randomInt)=>{const a=[...items];for(let i=a.length-1;i>0;i--){const j=randomInt(i+1);if(!Number.isInteger(j)||j<0||j>i)throw Error('Invalid scenario entropy');[a[i],a[j]]=[a[j],a[i]];}return a;};
 export function generateScenario(id,randomInt){
  if(id==='classic')return undefined;
+ if(id===ISLAND_SCENARIO)return {id,version:1};
  if(id!=='random-island')throw Error('Unsupported scenario');
  const base=generateBeginnerBoard(),terrain=shuffle(base.map(t=>t.terrain),randomInt),land=terrain.flatMap((t,i)=>t==='desert'?[]:[i]),sets=[];
  // At most C(18,4) candidate red sets; enumerate instead of unbounded reshuffles.
@@ -21,6 +24,7 @@ export function generateScenario(id,randomInt){
 }
 export function validateScenario(value){
  if(value===undefined)return;
+ if(value?.id===ISLAND_SCENARIO&&value.version===1&&Object.keys(value).length===2)return;
  if(!value||value.id!=='random-island'||value.version!==1||Object.keys(value).sort().join('|')!==['id','version','terrain','numbers','ports'].sort().join('|')||!Array.isArray(value.terrain)||!Array.isArray(value.numbers)||!Array.isArray(value.ports))throw Error('Unsupported scenario configuration');
  const base=generateBeginnerBoard();
  if(value.terrain.length!==19||value.numbers.length!==19||value.ports.length!==9||sorted(value.terrain)!==sorted(base.map(t=>t.terrain))||sorted(value.numbers)!==sorted(base.map(t=>t.number))||sorted(value.ports)!==sorted(types))throw Error('Invalid scenario inventory');
@@ -29,5 +33,6 @@ export function validateScenario(value){
   if([6,8].includes(value.numbers[i]))for(let j=i+1;j<19;j++)if([6,8].includes(value.numbers[j])&&adjacent(base[i].coord,base[j].coord))throw Error('Red tokens must not be adjacent');
  }
 }
-export function scenarioTiles(value){validateScenario(value);return generateBeginnerBoard().map((t,i)=>value?{...t,terrain:value.terrain[i],number:value.numbers[i],hasRobber:value.terrain[i]==='desert'}:t);}
-export const scenarioName=state=>state?.game?.settings?.scenario?.id==='random-island'?'Random Island':'Classic';
+export function scenarioTiles(value){validateScenario(value);if(value?.id===ISLAND_SCENARIO)return islandTiles();return generateBeginnerBoard().map((t,i)=>value?{...t,terrain:value.terrain[i],number:value.numbers[i],hasRobber:value.terrain[i]==='desert'}:t);}
+export const scenarioLabel=config=>SCENARIOS.find(s=>s.id===config?.id)?.name??'Classic';
+export const scenarioName=state=>scenarioLabel(state?.game?.settings?.scenario);

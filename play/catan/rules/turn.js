@@ -1,15 +1,31 @@
 // Origin: stefanavesand/OpenCatan game/engine/base/turn.ts; see docs/provenance/CATAN_SOURCE.json.
-import { getHexVertices, vertexKey } from './geometry.js';
+import {isIslandVoyage} from './islands.js';
+import { getHexVertices, vertexKey, getHexEdges, edgeKey } from './geometry.js';
 import { RESOURCES } from './economy.js';
 import { score, updateScores } from './scoring.js';
 const TERRAIN = { hills: 'brick', forest: 'lumber', mountains: 'ore', fields: 'grain', pasture: 'wool' };
-export function victims(state, hex, playerId) {
-    const corners = new Set(getHexVertices(hex).map(vertexKey));
-    return [...new Set(state.board.buildings.filter(b => b.playerId !== playerId && corners.has(vertexKey(b.vertex)))
-            .map(b => b.playerId))].filter(id => {
+function pirateOwners(state, hex) {
+    const edges = new Set(getHexEdges(hex).map(edgeKey));
+    return state.board.roads.filter(route => route.type === 'ship' && edges.has(edgeKey(route.edge))).map(route => route.playerId);
+}
+export function piratePlacements(state, playerId) {
+    if (!isIslandVoyage(state)) return [];
+    return state.board.tiles.filter(tile => tile.terrain === 'water' &&
+        (tile.coord.q !== state.board.pirateLocation?.q || tile.coord.r !== state.board.pirateLocation?.r) &&
+        (!state.game.settings.friendlyRobber || !pirateOwners(state,tile.coord).some(id => id !== playerId && score(state,id) <= 2)))
+        .map(tile => tile.coord);
+}
+export function victims(state, hex, playerId, pirate = false) {
+    const corners = pirate ? null : new Set(getHexVertices(hex).map(vertexKey));
+    const owners = pirate ? pirateOwners(state,hex) : state.board.buildings.filter(b => corners.has(vertexKey(b.vertex))).map(b => b.playerId);
+    return [...new Set(owners)].filter(id => id !== playerId).filter(id => {
         const player = state.players.players.find(p => p.id === id);
         return (player.resourceCount ?? RESOURCES.reduce((n, r) => n + player.resources[r], 0)) > 0;
     });
+}
+export function stealTargets(state, playerId) {
+    const pirate = state.game.stealWithPirate === true;
+    return victims(state, pirate ? state.board.pirateLocation : state.board.robberLocation, playerId, pirate);
 }
 export function robberPlacements(state, playerId) {
     return state.board.tiles.filter(tile => {
@@ -22,7 +38,7 @@ export function robberPlacements(state, playerId) {
     }).map(tile => tile.coord);
 }
 export function isTurnAction(action) {
-    return ['ROLL_DICE', 'DISCARD_RESOURCES', 'MOVE_ROBBER', 'STEAL_RESOURCE', 'SKIP_STEAL'].includes(action.type);
+    return ['ROLL_DICE', 'DISCARD_RESOURCES', 'MOVE_ROBBER', 'MOVE_PIRATE', 'STEAL_RESOURCE', 'SKIP_STEAL'].includes(action.type);
 }
 /** Entropy is supplied by the host; network clients can never choose dice or a
  * stolen card. No RNG/time/UI/storage calls are made by this module. */
@@ -107,13 +123,25 @@ export function applyTurn(input, action, playerId, randomInt) {
                 return fail('Invalid robber location');
             if (!robberPlacements(state, playerId).some(v => v.q === hex.q && v.r === hex.r))
                 return fail('Friendly robber protects this player');
+            if (isIslandVoyage(state)) state.game.stealWithPirate = false;
             state.board.robberLocation = hex;
             state.board.tiles.forEach(t => { t.hasRobber = t.id === tile.id; });
             state.game.phase = victims(state, hex, playerId).length ? 'robber-steal' : afterRobber();
             break;
         }
+        case 'MOVE_PIRATE': {
+            const hex = action.hex;
+            if (input.game.phase !== 'robber-move' || !hex ||
+                !piratePlacements(input,playerId).some(tile => tile.q === hex.q && tile.r === hex.r))
+                return fail('Choose an eligible sea hex for the pirate.');
+            state.board.pirateLocation = hex;
+            state.board.tiles.forEach(tile => { tile.hasPirate = tile.coord.q === hex.q && tile.coord.r === hex.r; });
+            state.game.stealWithPirate = true;
+            state.game.phase = stealTargets(state,playerId).length ? 'robber-steal' : afterRobber();
+            break;
+        }
         case 'STEAL_RESOURCE': {
-            if (input.game.phase !== 'robber-steal' || !victims(input, input.board.robberLocation, playerId).includes(action.victimId))
+            if (input.game.phase !== 'robber-steal' || !stealTargets(input, playerId).includes(action.victimId))
                 return fail('Invalid steal target');
             const victim = state.players.players.find(p => p.id === action.victimId);
             const cards = RESOURCES.flatMap(r => Array(victim.resources[r]).fill(r));
@@ -126,7 +154,7 @@ export function applyTurn(input, action, playerId, randomInt) {
             break;
         }
         case 'SKIP_STEAL':
-            if (input.game.phase !== 'robber-steal' || victims(input, input.board.robberLocation, playerId).length)
+            if (input.game.phase !== 'robber-steal' || stealTargets(input, playerId).length)
                 return fail('Choose an eligible victim');
             state.game.phase = afterRobber();
             break;

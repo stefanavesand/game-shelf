@@ -1,5 +1,11 @@
 # Migration and private MVP release todo
 
+## Island Voyage follow-ups
+
+- **ISL-01** Verify sailing controls and a complete Solo and online session on physical iPad.
+- **ISL-02** Check turn-order effects with human play and a wider set of bot policies.
+- **ISL-03** Evaluate an Island Voyage Hard policy against the island heuristic before exposing it.
+
 ## Account simplification — 2026-11-06
 
 Google sign-in is required by the PWA for all gameplay, including Solo. Home shows sign-in and Help when signed out. Game dialogs use the Google profile name automatically and never ask for a player name. After a successful sign-in, Solo can create/resume games offline even with an expired internet access token. Solo saves are scoped to the account on this device; signing out hides all games, and signing back into the same account restores access. Invitation room/token survive the OAuth round trip. Anonymous signup and guest-play branches are removed from the PWA. The existing backend and its anonymous-token policy remain unchanged for now; this is a product/code simplification, not a new server authorization boundary. Historical anonymous accounts/unowned saves are not migrated. No server data is deleted. Account changes remain fenced against pending moves. Cross-device game discovery, Solo synchronization, other OAuth providers and device handoff verification remain separate work.

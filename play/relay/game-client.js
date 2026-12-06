@@ -1,3 +1,5 @@
+import {isIslandVoyage} from '../catan/rules/islands.js';
+import {botDecision} from '../catan/rules/island-bot.js';
 import {decideRoadPlan} from '../bots/road-plan.js';
 import {ROAD_PLAN_MODEL} from '../bots/experimental/policy.js';
 import {digest} from './protocol.js';
@@ -5,7 +7,7 @@ import {botOfferCancellation,eligibleTradeBot} from '../bots/trade-timing.js';
 import {observeThefts,privateThefts} from '../core/private-events.js';
 import {createPlannerRunner} from '../bots/client.js';
 import {PLANNER_POLICY} from '../bots/contract.js';
-import {scenarioName} from '../catan/rules/scenarios.js';
+import {scenarioName,scenarioLabel} from '../catan/rules/scenarios.js';
 import {makeScenario} from '../core/scenario.js';
 import {randomEffects} from '../core/random-effects.js';
 import {createIdentity} from '../core/identity.js';
@@ -46,7 +48,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
   if(record?.halt)throw new PlayError('GAME_HALTED','The players computed different results. This game has stopped.');
   const settings=record?.lobby||{playerCount:room.playerCount||3,level:room.botLevel||'standard',seed:room.seed||1,friendlyRobber:room.friendlyRobber??false,...(room.scenario?{scenario:room.scenario}:{})};
   const humans=orderedMembers(room).slice(0,settings.playerCount).map((m,i)=>({id:m.playerId,name:m.displayName||`Player ${i+1}`}));
-  if(!record?.game){const config=catanConfig(humans,{...settings,level:settings.level});return {ok:true,apiVersion:1,roomId:index.current,status:'waiting',you:index.principalId,revision:0,members:config.seats,view:null,inviteToken:room.inviteToken,lobby:{playerCount:settings.playerCount,creatorId:room.creatorId,canStart:index.principalId===room.creatorId,friendlyRobber:settings.friendlyRobber??false,botLevel:settings.level,scenario:settings.scenario?'Random Island':'Classic',full:!humans.some(h=>h.id===index.principalId),openSeats:settings.playerCount-humans.length}};}
+  if(!record?.game){const config=catanConfig(humans,{...settings,level:settings.level});return {ok:true,apiVersion:1,roomId:index.current,status:'waiting',you:index.principalId,revision:0,members:config.seats,view:null,inviteToken:room.inviteToken,lobby:{playerCount:settings.playerCount,creatorId:room.creatorId,canStart:index.principalId===room.creatorId,friendlyRobber:settings.friendlyRobber??false,botLevel:settings.level,scenario:scenarioLabel(settings.scenario),full:!humans.some(h=>h.id===index.principalId),openSeats:settings.playerCount-humans.length}};}
   const state=record.game.state;
   if(!state.snapshot.seats.some(s=>s.id===index.principalId))return {ok:true,apiVersion:1,roomId:index.current,status:'waiting',you:index.principalId,revision:0,members:state.snapshot.seats,view:null,lobby:{playerCount:state.snapshot.seats.length,creatorId:room.creatorId,canStart:false,full:true,started:true,openSeats:0}};
   return {ok:true,apiVersion:1,roomId:index.current,status:state.snapshot.state.game.phase==='ended'?'ended':'playing',you:index.principalId,revision:record.game.revision,pendingRandom:pendingRoll(record),relaySolo:room.soloRelay===true,members:state.snapshot.seats,view:withPrivateEvents(module.view(state,index.principalId),record.observations),inviteToken:room.inviteToken,botTradeCoordinator:index.principalId===room.creatorId,botWorkPending:index.principalId===room.creatorId&&module.hasBotWork(state)};
@@ -86,7 +88,8 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
    let result;
    if(!cancellation){
     const view=module.view(state,actor),memory=room.botMemory?.[actor]||null;
-    if(room.hardModel===ROAD_PLAN_MODEL)result=await decideRoadPlan(planner,view,memory,room.roadTrials?.[actor],validate);
+    if(isIslandVoyage(view.state))result={action:botDecision(view,view.seats.find(seat=>seat.id===actor).level)};
+    else if(room.hardModel===ROAD_PLAN_MODEL)result=await decideRoadPlan(planner,view,memory,room.roadTrials?.[actor],validate);
     else result=await planner.decide(view,memory,PLANNER_POLICY);
    }
    const command=cancellation??{actor,action:result.action};
@@ -111,7 +114,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
  const client={
   capabilities:{pollIntervalMs:2500,requiresInternet:true},
   async inspect(){const p=saved();if(!p)return {state:{schemaVersion:1,roomId:null,pending:null},packet:null,principalId:null};const index=await read(p),bound=await binding(index,false),record=bound?await bound.replica.state():null;return {state:{schemaVersion:1,roomId:index.current||null,pending:index.intent?{body:{op:index.intent.op},principalId:p}:(record?.outbox.length||pendingRoll(record))?{body:{op:'command'},principalId:p}:null,retryAt:record?.retryAt||0},principalId:p,packet:bound?packet(index,bound.room,record):null};},
-  async games(artifact=CATAN_ARTIFACT.compatibilityId){const p=saved();if(!p)return [];const index=await read(p),rows=[];for(const roomId of Object.keys(index.rooms)){if(index.rooms[roomId].abandoned)continue;const record=await store.load(p,roomId),snapshot=record.game?.state?.snapshot,seats=Array.isArray(snapshot?.seats)?snapshot.seats:[];rows.push({roomId,compatible:!record.game||record.game.moduleDigest===artifact,status:snapshot?.state?.game?.phase==='ended'?'ended':snapshot?'playing':'waiting',players:(seats.length?seats.map(s=>s.name):null)||index.rooms[roomId].members?.map(s=>s.displayName||'Player')||[],mode:index.rooms[roomId].soloRelay?'solo-relay':'friends',lastPlayedAt:index.rooms[roomId].lastPlayedAt||0,scenario:snapshot?scenarioName(snapshot.state):(record.lobby?.scenario||index.rooms[roomId].scenario)?'Random Island':'Classic',playerCount:seats.length||record.lobby?.playerCount||index.rooms[roomId].playerCount||3,botLevel:seats.find(s=>s.kind==='bot')?.level||record.lobby?.level||index.rooms[roomId].botLevel});}return rows;},
+  async games(artifact=CATAN_ARTIFACT.compatibilityId){const p=saved();if(!p)return [];const index=await read(p),rows=[];for(const roomId of Object.keys(index.rooms)){if(index.rooms[roomId].abandoned)continue;const record=await store.load(p,roomId),snapshot=record.game?.state?.snapshot,seats=Array.isArray(snapshot?.seats)?snapshot.seats:[];rows.push({roomId,compatible:!record.game||record.game.moduleDigest===artifact,status:snapshot?.state?.game?.phase==='ended'?'ended':snapshot?'playing':'waiting',players:(seats.length?seats.map(s=>s.name):null)||index.rooms[roomId].members?.map(s=>s.displayName||'Player')||[],mode:index.rooms[roomId].soloRelay?'solo-relay':'friends',lastPlayedAt:index.rooms[roomId].lastPlayedAt||0,scenario:snapshot?scenarioName(snapshot.state):scenarioLabel(record.lobby?.scenario||index.rooms[roomId].scenario),playerCount:seats.length||record.lobby?.playerCount||index.rooms[roomId].playerCount||3,botLevel:seats.find(s=>s.kind==='bot')?.level||record.lobby?.level||index.rooms[roomId].botLevel});}return rows;},
   async execute(op,args={},options={}){try{
    principal=(await auth.identity()).user.id;let index=await read(principal);
    if(op==='create'||op==='join'){

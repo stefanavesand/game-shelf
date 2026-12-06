@@ -2,6 +2,8 @@
 
 PWA 0.13.0 adds a Scenario choice for new Solo and online games. **Classic** is the initial default and preserves the existing fixed beginner island. **Random Island** shuffles terrain, number tokens and port types on the same radius-two island, with ordinary base-game rules and ten-point victory. This release does not implement expansion rules, harbor awards or the commercial scenarios shown in the owner's reference image.
 
+Island Voyage is described in the [expansion scenario guide](ISLAND_VOYAGE.md). The configuration below covers the two base-game scenarios.
+
 ## Configuration and validation
 
 The pure catalog/generator/validator lives in `play/catan/rules/scenarios.js`. A recipe contains stable `id: random-island`, `version: 1` and ordered terrain/number/port-type arrays. Coordinates and nine non-overlapping coastal port edges remain canonical. There are 19 hexes, one desert, normal base-game terrain/number inventories, four generic ports and one of each resource port. Desert has no production number and starts with the robber.

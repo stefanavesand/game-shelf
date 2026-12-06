@@ -6,3 +6,59 @@ test('scenario choice preserves game configuration and Random Island resumes off
  await expect(page.locator('#offline-status')).toContainText('Ready for offline',{timeout:30000});await context.setOffline(true);await page.reload();await expect(page.locator('#board')).toBeVisible();const after=await read();expect(after).toEqual(before);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }finally{await context.close();}
 });
+
+test('Island Voyage offers Easy and Normal, places a starting ship and survives an offline reload',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ try{
+  const page=await context.newPage();
+  await page.goto('/game-shelf/play/#home');
+  await page.getByRole('button',{name:'New game',exact:true}).click();
+  await page.getByLabel('Scenario',{exact:true}).selectOption('island-voyage');
+  await expect(page.getByRole('option',{name:'Hard',exact:true})).toHaveCount(0);
+  await page.getByLabel('Play mode').selectOption('solo');
+  await page.getByRole('button',{name:'Start solo game',exact:true}).click();
+  const board=page.locator('#board'),zoom=page.getByRole('button',{name:'Zoom board'});
+  await expect(board).toBeVisible();
+  const overview=await board.getAttribute('viewBox');
+  await zoom.click();
+  await expect(zoom).toHaveAttribute('aria-pressed','true');
+  await expect(board).not.toHaveAttribute('viewBox',overview);
+  await zoom.click();
+  await expect(board).toHaveAttribute('viewBox',overview);
+  const choices=board.getByRole('button',{name:/Board location/});
+  await expect(choices.first()).toBeVisible({timeout:30000});
+  const coast=await page.evaluate(async()=>{
+   const {client}=await import('./session.js');
+   const {getHexEdges,getVertexEdges,edgeKey}=await import('./catan/rules/geometry.js');
+   const {packet:{view}}=await client.inspect();
+   const coastEdges=new Set(view.state.board.tiles.filter(t=>t.terrain==='water').flatMap(t=>getHexEdges(t.coord).map(edgeKey)));
+   return view.choices.findIndex(c=>c.type==='PLACE_SETTLEMENT'&&getVertexEdges(c.vertex).some(edge=>coastEdges.has(edgeKey(edge))));
+  });
+  expect(coast).toBeGreaterThanOrEqual(0);
+  await choices.nth(coast).press('Enter');
+  await page.getByRole('button',{name:'Confirm',exact:true}).click();
+  await page.getByRole('button',{name:'Choose a ship',exact:true}).click();
+  await board.getByRole('button',{name:/Board location.*Ship/}).first().press('Enter');
+  await page.getByRole('button',{name:'Confirm',exact:true}).click();
+  const myShip=()=>page.evaluate(async()=>{
+   const {client}=await import('./session.js');
+   const {packet:{view}}=await client.inspect();
+   return view.state.board.roads.find(r=>r.type==='ship'&&r.playerId===view.you)??null;
+  });
+  await expect.poll(myShip).not.toBeNull();
+  const before=await myShip();
+  await expect(page.locator('#offline-status')).toContainText('Ready for offline',{timeout:30000});
+  await context.setOffline(true);
+  await page.reload();
+  await expect(board).toBeVisible();
+  expect(await myShip()).toEqual(before);
+  await expect(board.locator('[data-ship]').first()).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  for(const viewport of [{width:820,height:1180},{width:1180,height:820}]){
+   await page.setViewportSize(viewport);
+   await expect(board).toBeVisible();
+   await expect(zoom).toBeInViewport();
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+ }finally{await context.close();}
+});

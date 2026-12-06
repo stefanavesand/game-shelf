@@ -1,3 +1,4 @@
+import {isIslandVoyage} from '../catan/rules/islands.js';
 import {decideRoadPlan} from '../bots/road-plan.js';
 import {botDecision as legacyBotDecision} from '../catan/rules/index.js';
 import {botOfferCancellation,eligibleTradeBot} from '../bots/trade-timing.js';
@@ -43,7 +44,10 @@ export function createLocalClient({planner=createPlannerRunner(),storage=createL
    const actor=tradeActor?(eligibleTradeBot(game.state.snapshot,tradeActor,tradeOfferId)?tradeActor:null):module.botActor(game.state);if(!actor)return;let command={actor},memories,goalTrial,roadTrial;
    if(!game.botPolicy&&tradeActor)command={actor,action:legacyBotDecision(module.view(game.state,actor),game.state.snapshot.seats.find(seat=>seat.id===actor).level)};
    const hard=game.hardModel===ROAD_PLAN_MODEL;
-   if(hard){
+   if(isIslandVoyage(game.state.snapshot.state)){
+    const bot=game.state.snapshot.seats.find(seat=>seat.id===actor);
+    command={actor,action:legacyBotDecision(module.view(game.state,actor),bot.level)};
+   }else if(hard){
     const view=module.view(game.state,actor);
     let result;
     try{result=await decideRoadPlan(planner,view,game.botMemory?.[actor]||null,game.roadTrials?.[actor],

@@ -44,3 +44,96 @@ test('online creation persists the generated recipe before network mutation and 
  try{const server=fakeRelay(),store=createMemoryStore(),auth={savedIdentity:()=>({user:{id:'alice'}}),identity:async()=>({user:{id:'alice'}})},client=()=>createOnlineGameClient({auth,store,transport:server.transport()});server.loseResponse();await assert.rejects(client().execute('create',{name:'Alice',scenario:'random-island',playerCount:4}),e=>e.retryable);const pending=await store.load('alice','@index'),recipe=structuredClone(pending.intent.lobbyScenario);validateScenario(recipe);const c=client(),waiting=await c.refresh({botBudget:0});assert.equal(waiting.lobby.scenario,'Random Island');assert.deepEqual((await store.load('alice','channel')).lobby.scenario,recipe);const started=await c.execute('start',{roomId:'channel'},{botBudget:0});assert.equal(started.view.seats.length,4);assert.deepEqual(started.view.state.board.tiles.map(t=>t.terrain),recipe.terrain);assert.deepEqual(started.view.state.board.tiles.map(t=>t.number),recipe.numbers);
  }finally{if(previous)Object.defineProperty(globalThis,'navigator',previous);else delete globalThis.navigator;}
 });
+
+test('Island Voyage replays setup and full games with ship inventories and public bonuses', {timeout:30000}, async()=>{
+ const {edgeKey,getHexEdges}=await import('../../play/catan/rules/geometry.js');
+ const scenario=generateScenario('island-voyage',()=>assert.fail('The fixed map must not draw entropy'));
+ for(const playerCount of [3,4]){
+  const people=Array.from({length:playerCount},(_,i)=>({id:'p'+i,name:'Seat '+i}));
+  const config=catanConfig(people,{seed:7,scenario,playerCount});
+  let state=module.initialize(config,{gameId:'voyage-'+playerCount}),copy=structuredClone(state),moves=0;
+  let builtShip=false;
+  while(state.snapshot.state.game.phase!=='ended'&&moves++<1500){
+   const actor=eligibleActors(state.snapshot)[0],view=module.view(state,actor);
+   const action=botDecision(view,'standard');
+   builtShip ||= action.type==='BUILD_SHIP';
+   if(action.type==='MOVE_PIRATE')assert.ok(view.state.board.tiles.some(t=>t.terrain==='water'&&t.coord.q===action.hex.q&&t.coord.r===action.hex.r));
+   const command={actor,action};
+   state=module.apply(state,actor,command,{},{coordinatorId:'p0'});
+   copy=module.apply(copy,actor,structuredClone(command),{},{coordinatorId:'p0'});
+   const board=state.snapshot.state.board,players=state.snapshot.state.players.players;
+   assert.equal(new Set(board.roads.map(r=>edgeKey(r.edge))).size,board.roads.length);
+   for(const resource of RESOURCES)assert.equal(state.snapshot.state.game.bank[resource]+players.reduce((n,p)=>n+p.resources[resource],0),19);
+   for(const p of players)assert.equal(p.shipsRemaining+board.roads.filter(r=>r.type==='ship'&&r.playerId===p.id).length,15);
+   if(board.pirateLocation&&action.type==='BUILD_SHIP')assert.ok(!getHexEdges(board.pirateLocation).some(edge=>edgeKey(edge)===edgeKey(action.edge)));
+  }
+  assert.equal(state.snapshot.state.game.phase,'ended');
+  assert.deepEqual(copy,state);
+  assert.ok(builtShip);
+  assert.ok(state.snapshot.state.players.players.some(p=>p.islandBonus===2));
+ }
+});
+
+test('road and ship segments join at an owned building and an open ship can move once', async()=>{
+ const {roadLength}=await import('../../play/catan/rules/scoring.js');
+ const {validShips,shipMoves}=await import('../../play/catan/rules/islands.js');
+ const {getEdgeVertices,getVertexEdges,vertexKey,edgeKey,getHexEdges}=await import('../../play/catan/rules/geometry.js');
+ const config=catanConfig([{id:'a',name:'A'}],{seed:7,scenario:{id:'island-voyage',version:1}});
+ const state=module.initialize(config,{gameId:'moves'}),snapshot=state.snapshot,s=snapshot.state;
+ const coast=s.board.ports[0].vertices.find(v=>getVertexEdges(v).some(edge=>s.board.tiles.some(t=>t.terrain==='water'&&getHexEdges(t.coord).some(e=>edgeKey(e)===edgeKey(edge)))));
+ const conditions=new Set(s.board.tiles.filter(t=>t.terrain!=='water').flatMap(t=>getHexEdges(t.coord)).map(edgeKey));
+ const settlement={type:'settlement',playerId:'a',vertex:coast};
+ s.game.phase='main';s.game.setupState=null;s.game.turn=2;s.game.currentPlayerId='a';
+ s.board.buildings=[settlement];
+ const ship=validShips(s,'a')[0],road=getVertexEdges(coast).find(edge=>edgeKey(edge)!==edgeKey(ship)&&conditions.has(edgeKey(edge)));
+ const vessel={type:'ship',playerId:'a',edge:ship,builtTurn:1};
+ s.board.roads=[{type:'road',playerId:'a',edge:road},vessel];
+ assert.equal(roadLength(s,'a'),2);
+ s.board.buildings=[];
+ assert.equal(roadLength(s,'a'),1);
+ s.board.buildings=[settlement];
+ assert.ok(getEdgeVertices(ship).some(v=>vertexKey(v)===vertexKey(coast)));
+ const choice=shipMoves(s,'a')[0];
+ assert.ok(choice);
+ const moved=module.apply(state,'a',{actor:'a',action:choice},{},{coordinatorId:'a'});
+ assert.equal(moved.snapshot.state.game.shipMoved,true);
+ assert.deepEqual(shipMoves(moved.snapshot.state,'a'),[]);
+ const water=s.board.tiles.find(t=>t.terrain==='water'&&getHexEdges(t.coord).some(e=>edgeKey(e)===edgeKey(ship)));
+ const opponent=s.players.players.find(p=>p.id!=='a');
+ opponent.resources.wool=1;
+ s.game.phase='robber-move';s.game.currentPlayerId=opponent.id;
+ s.players.players.find(p=>p.id==='a').resources.brick=1;
+ const pirated=module.apply(state,'a',{actor:opponent.id,action:{type:'MOVE_PIRATE',hex:water.coord}},{},{coordinatorId:'a'});
+ assert.deepEqual(module.view(pirated,opponent.id).choices,[{type:'STEAL_RESOURCE',victimId:'a'}]);
+ const stolen=module.apply(pirated,'a',{actor:opponent.id,action:{type:'STEAL_RESOURCE',victimId:'a'}},{},{coordinatorId:'a'});
+ assert.equal(stolen.snapshot.state.players.players.find(p=>p.id===opponent.id).resources.brick,1);
+ s.game.phase='main';s.game.currentPlayerId='a';
+ s.board.pirateLocation=water.coord;
+ assert.deepEqual(shipMoves(s,'a'),[]);
+ s.board.pirateLocation=null;
+ vessel.builtTurn=2;
+ assert.deepEqual(shipMoves(s,'a'),[]);
+});
+
+test('Island Voyage online host and guest replay a starting ship and reopen with the same board hash',async()=>{
+ const server=fakeRelay(),store=createMemoryStore(),locks=createLocks();
+ const config=catanConfig([{id:'alice',name:'Alice'},{id:'bob',name:'Bob'},{id:'carol',name:'Carol'}],{seed:7,scenario:{id:'island-voyage',version:1}});
+ const client=principalId=>createRelayClient({principalId,...server,creatorId:'alice',module,store,locks,transport:server.transport()});
+ const a=client('alice');
+ await a.configure({seed:7,level:'standard',playerCount:3,scenario:config.scenario});
+ await a.begin(config);
+ const initial=await a.sync(),active=initial.game.state.snapshot.state.game.currentPlayerId,c=client(active);
+ const view=module.view(initial.game.state,active);
+ const coastal=view.choices.find(action=>{
+  const candidate=module.apply(initial.game.state,active,{actor:active,action},{},{coordinatorId:'alice'});
+  return module.view(candidate,active).choices.some(route=>route.type==='PLACE_SHIP');
+ });
+ await c.command({actor:active,action:coastal});
+ const placed=await c.sync();
+ const ship=module.view(placed.game.state,active).choices.find(action=>action.type==='PLACE_SHIP');
+ await c.command({actor:active,action:ship});
+ const host=await a.sync(),guest=await client('bob').sync();
+ assert.equal(guest.game.hash,host.game.hash);
+ assert.equal(guest.game.state.snapshot.state.board.roads[0].type,'ship');
+ assert.deepEqual(guest.lobby.scenario,config.scenario);
+});

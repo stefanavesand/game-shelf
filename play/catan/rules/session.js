@@ -1,10 +1,11 @@
 // Origin: stefanavesand/OpenCatan game/session/catan.ts; see docs/provenance/CATAN_SOURCE.json.
+import {ISLAND_SCENARIO,isIslandVoyage,validShips,shipMoves} from './islands.js';
 import { createPlayer } from './model.js';
 import {scenarioTiles,validateScenario} from './scenarios.js';
 import { validCoordinate, validSetupRoads, validSetupSettlements } from './setup.js';
 import { getHexVertices, vertexKey, edgeKey, getEdgeVertices } from './geometry.js';
-import { applyEconomy, COSTS, createDeck, RESOURCES } from './economy.js';
-import { applyTurn, isTurnAction, robberPlacements, victims } from './turn.js';
+import { applyEconomy, canBuildRoute, COSTS, createDeck, RESOURCES } from './economy.js';
+import { applyTurn, isTurnAction, robberPlacements, piratePlacements, stealTargets } from './turn.js';
 import { bankRate, bankRates, createBasePorts, validRoads, validSettlements } from './board.js';
 import { updateScores, score } from './scoring.js';
 import { projectView } from './projection.js';
@@ -20,10 +21,12 @@ export function newCatan(id, seats, context, scenario, friendlyRobber=false) {
     if (typeof id !== 'string' || !id.length || ![3, 4].includes(seats.length) || new Set(seats.map(s => s.id)).size !== seats.length)
         reject('Choose three or four distinct seats.');
     validateScenario(scenario);
+    const voyage = scenario?.id === ISLAND_SCENARIO;
     const players = seats.map((s, i) => {
         if (!s.id || typeof s.name !== 'string' || s.name.length > 30 || !['human', 'bot'].includes(s.kind) || !['easy', 'standard', 'hard'].includes(s.level))
             reject('Invalid player configuration.');
-        return createPlayer(s.id, s.name || `Player ${i + 1}`, colors[i], i === 0);
+        const player = createPlayer(s.id, s.name || `Player ${i + 1}`, colors[i], i === 0);
+        return voyage ? {...player, shipsRemaining:15, islandBonus:0} : player;
     });
     const order = seats.map(s => s.id);
     for (let i = order.length - 1; i > 0; i--) {
@@ -33,7 +36,7 @@ export function newCatan(id, seats, context, scenario, friendlyRobber=false) {
     const tiles = scenarioTiles(scenario).map(t => ({ ...t, hasPirate: false, isFog: false }));
     const state = {
         game: { phase: 'setup-settlement-1', turn: 0, currentPlayerId: order[0], turnTimeRemaining: 0, turnStartedAt: context.now(), mode: 'base',
-            settings: { mode: 'base', playerCount: seats.length, victoryPoints: 10, turnTimer: 0, discardLimit: 7, map: scenario?'random-island':'beginner',...(scenario?{scenario:{id:scenario.id,version:scenario.version}}:{}), friendlyRobber, hideBankCards: false },
+            settings: { mode: 'base', playerCount: seats.length, victoryPoints: voyage ? 12 : 10, turnTimer: 0, discardLimit: 7, map: scenario?.id??'beginner',...(scenario?{scenario:{id:scenario.id,version:scenario.version}}:{}), friendlyRobber, hideBankCards: false },
             lastRoll: null, longestRoad: null, largestArmy: null, developmentDeckCount: 25, bank: { brick: 19, lumber: 19, ore: 19, grain: 19, wool: 19 }, pendingDiscard: [], discardAmounts: {}, devCardPlayedThisTurn: false,
             progressDecks: null, barbarianPosition: 0, barbarianStrength: 0, totalKnightStrength: 0, winnerId: null, finalScores: null, setupPlayerIndex: 0, setupDirection: 'forward', roadBuildingRemaining: 0, yearOfPlentyRemaining: 0,
             setupState: { currentPlacementIndex: 0, lastPlacedSettlement: null, placementsComplete: false, playerPlacements: {} } },
@@ -41,7 +44,7 @@ export function newCatan(id, seats, context, scenario, friendlyRobber=false) {
         players: { players, turnOrder: order }, log: { log: [], chat: [], maxLogEntries: 100, maxChatMessages: 0 },
     };
     state.board.ports = createBasePorts(state);
-    if(scenario)state.board.ports=state.board.ports.map((p,i)=>({...p,type:scenario.ports[i],ratio:scenario.ports[i]==='generic'?3:2}));
+    if(scenario?.ports)state.board.ports=state.board.ports.map((p,i)=>({...p,type:scenario.ports[i],ratio:scenario.ports[i]==='generic'?3:2}));
     return { schemaVersion: 1, engineVersion: CATAN_ENGINE_VERSION, id, revision: 0, state, deck: createDeck(context.randomInt), seats: structuredClone(seats), setupIndex: 0, offer: null, trades: [], history: [] };
 }
 function resourceBundle(value) {
@@ -81,12 +84,13 @@ function setup(session, actor, action, context) {
             }
     }
     else {
-        if (action.type !== 'PLACE_ROAD' || !validCoordinate(action.edge, ['NE', 'E', 'SE']) || !validSetupRoads(state).some(e => edgeKey(e) === edgeKey(action.edge)))
-            reject('Choose a road next to the new settlement.');
-        if (action.type !== 'PLACE_ROAD')
-            return;
-        state.board.roads.push({ id: context.id(), type: 'road', playerId: actor, playerColor: player.color, edge: action.edge });
-        player.roadsRemaining--;
+        const ship = action.type === 'PLACE_SHIP';
+        const edges = ship ? validShips(state, actor) : validSetupRoads(state);
+        if ((!ship && action.type !== 'PLACE_ROAD') || !validCoordinate(action.edge, ['NE', 'E', 'SE']) ||
+            !edges.some(e => edgeKey(e) === edgeKey(action.edge)))
+            reject('Choose a legal route next to the new settlement.');
+        state.board.roads.push({ id: context.id(), type: ship ? 'ship' : 'road', playerId: actor, playerColor: player.color, edge: action.edge });
+        player[ship ? 'shipsRemaining' : 'roadsRemaining']--;
         state.game.setupState.lastPlacedSettlement = null;
     }
     session.setupIndex++;
@@ -173,7 +177,7 @@ export function applyCatan(input, actor, action, context) {
                 result.state = outcome.state;
         }
         else {
-            const allowed = ['BUILD_ROAD', 'BUILD_SETTLEMENT', 'BUILD_CITY', 'BUY_DEVELOPMENT_CARD', 'BANK_TRADE', 'END_TURN', 'PLAY_KNIGHT', 'PLAY_ROAD_BUILDING', 'PLAY_YEAR_OF_PLENTY', 'PLAY_MONOPOLY'];
+            const allowed = ['BUILD_ROAD', 'BUILD_SHIP', 'MOVE_SHIP', 'BUILD_SETTLEMENT', 'BUILD_CITY', 'BUY_DEVELOPMENT_CARD', 'BANK_TRADE', 'END_TURN', 'PLAY_KNIGHT', 'PLAY_ROAD_BUILDING', 'PLAY_YEAR_OF_PLENTY', 'PLAY_MONOPOLY'];
             if (!allowed.includes(action.type))
                 reject('Unsupported action.');
             const outcome = applyEconomy(state, result.deck, action, actor, context);
@@ -226,13 +230,13 @@ export function catanChoices(state, actor, offer) {
     if (state.game.phase.startsWith('setup-settlement'))
         return validSetupSettlements(state).map(vertex => ({ type: 'PLACE_SETTLEMENT', vertex }));
     if (state.game.phase.startsWith('setup-road'))
-        return validSetupRoads(state).map(edge => ({ type: 'PLACE_ROAD', edge }));
+        return [...validSetupRoads(state).map(edge => ({ type: 'PLACE_ROAD', edge })), ...validShips(state,actor).map(edge => ({type:'PLACE_SHIP',edge}))];
     if (state.game.phase === 'robber-move')
-        return robberPlacements(state, actor).map(hex => ({ type: 'MOVE_ROBBER', hex }));
+        return [...robberPlacements(state,actor).map(hex => ({type:'MOVE_ROBBER',hex})), ...piratePlacements(state,actor).map(hex => ({type:'MOVE_PIRATE',hex}))];
     if (state.game.phase === 'robber-steal')
-        return victims(state, state.board.robberLocation, actor).map(victimId => ({ type: 'STEAL_RESOURCE', victimId }));
+        return stealTargets(state,actor).map(victimId => ({ type: 'STEAL_RESOURCE', victimId }));
     if (state.game.phase === 'road-building')
-        return validRoads(state, actor).map(edge => ({ type: 'BUILD_ROAD', edge }));
+        return [...((!isIslandVoyage(state) || player.roadsRemaining > 0) ? validRoads(state, actor).map(edge => ({ type: 'BUILD_ROAD', edge })) : []), ...(player.shipsRemaining > 0 ? validShips(state, actor).map(edge => ({type:'BUILD_SHIP',edge})) : [])];
     const choices = [];
     if (state.game.phase === 'roll')
         choices.push({ type: 'ROLL_DICE' });
@@ -240,6 +244,9 @@ export function catanChoices(state, actor, offer) {
         choices.push({ type: 'END_TURN' });
         if (player.roadsRemaining > 0 && canAfford(player.resources, COSTS.road))
             choices.push(...validRoads(state, actor).map(edge => ({ type: 'BUILD_ROAD', edge })));
+        if (player.shipsRemaining > 0 && canAfford(player.resources,COSTS.ship))
+            choices.push(...validShips(state,actor).map(edge => ({type:'BUILD_SHIP',edge})));
+        choices.push(...shipMoves(state,actor));
         if (player.settlementsRemaining > 0 && canAfford(player.resources, COSTS.settlement))
             choices.push(...validSettlements(state, actor).map(vertex => ({ type: 'BUILD_SETTLEMENT', vertex })));
         if (player.citiesRemaining > 0 && canAfford(player.resources, COSTS.city))
@@ -259,7 +266,7 @@ export function catanChoices(state, actor, offer) {
         const cards = new Set(player.developmentCards.filter(c => !c.isPlayed && c.turnBought !== state.game.turn).map(c => c.type));
         if (cards.has('knight'))
             choices.push({ type: 'PLAY_KNIGHT', hex: state.board.robberLocation });
-        if (cards.has('roadBuilding') && player.roadsRemaining > 0 && validRoads(state, actor).length)
+        if (cards.has('roadBuilding') && canBuildRoute(state,player))
             choices.push({ type: 'PLAY_ROAD_BUILDING' });
         if (cards.has('monopoly'))
             choices.push(...RESOURCES.map(resource => ({ type: 'PLAY_MONOPOLY', resource })));

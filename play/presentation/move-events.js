@@ -5,7 +5,7 @@ export const edgeDisplayKey=edge=>`${edge.hex.q}:${edge.hex.r}:${edge.direction}
 export const vertexDisplayKey=vertex=>`${vertex.hex.q}:${vertex.hex.r}:${vertex.direction}`;
 export const hexDisplayKey=hex=>`${hex.q}:${hex.r}`;
 const labels={
- 'place settlement':'placed a settlement','place road':'placed a road','build settlement':'built a settlement','build road':'built a road','build city':'upgraded to a city','roll dice':'rolled the dice','end turn':'ended their turn','buy development card':'bought a development card','bank trade':'traded with the bank','trade offer':'made a trade offer','trade accept':'accepted a trade','trade decline':'declined a trade','trade cancel':'cancelled a trade','discard resources':'returned cards','move robber':'moved the robber','steal resource':'stole a card','play knight':'played a Knight','play road building':'played Road Building','play year of plenty':'played Year of Plenty','play monopoly':'played Monopoly'
+ 'place settlement':'placed a settlement','place road':'placed a road','place ship':'placed a ship','build ship':'built a ship','move ship':'moved a ship','move pirate':'moved the pirate','build settlement':'built a settlement','build road':'built a road','build city':'upgraded to a city','roll dice':'rolled the dice','end turn':'ended their turn','buy development card':'bought a development card','bank trade':'traded with the bank','trade offer':'made a trade offer','trade accept':'accepted a trade','trade decline':'declined a trade','trade cancel':'cancelled a trade','discard resources':'returned cards','move robber':'moved the robber','steal resource':'stole a card','play knight':'played a Knight','play road building':'played Road Building','play year of plenty':'played Year of Plenty','play monopoly':'played Monopoly'
 };
 // Consume only consecutive, authorized views. Never replay a reconnect backlog or
 // infer resource types/development cards from an opponent's private hand.
@@ -19,9 +19,9 @@ export function describeMove(before,after){
  const mine=ownPlayer(v).resources,oldMine=ownPlayer(previous).resources;
  const resources=RESOURCES.map(resource=>({resource,amount:(mine[resource]||0)-(oldMine[resource]||0)})).filter(d=>d.amount);
  const scores=v.state.players.players.map(p=>({playerId:p.id,amount:p.victoryPoints-(previous.state.players.players.find(old=>old.id===p.id)?.victoryPoints??p.victoryPoints)})).filter(d=>d.amount>0);
- const awards=['longestRoad','largestArmy'].filter(key=>v.state.game[key]?.playerId&&v.state.game[key].playerId!==previous.state.game[key]?.playerId).map(key=>({playerId:v.state.game[key].playerId,name:key==='longestRoad'?'Longest Road':'Largest Army'}));
- const buildingType={'build road':'road','build settlement':'settlement','build city':'city'}[h.message];
- const cost=buildingType&&!(h.message==='build road'&&previous.state.game.phase==='road-building')?Object.entries(COSTS[buildingType]).map(([resource,amount])=>({resource,amount})):[];
+ const awards=['longestRoad','largestArmy'].filter(key=>v.state.game[key]?.playerId&&v.state.game[key].playerId!==previous.state.game[key]?.playerId).map(key=>({playerId:v.state.game[key].playerId,name:key==='longestRoad'?(v.state.game.settings.scenario?.id==='island-voyage'?'Longest Route':'Longest Road'):'Largest Army'}));
+ const buildingType={'build road':'road','build ship':'ship','build settlement':'settlement','build city':'city'}[h.message];
+ const cost=buildingType&&!(['build road','build ship'].includes(h.message)&&previous.state.game.phase==='road-building')?Object.entries(COSTS[buildingType]).map(([resource,amount])=>({resource,amount})):[];
  const rolled=h.message==='roll dice'?v.state.game.lastRoll:null;
  const producing=rolled?board.tiles.filter(t=>t.number===rolled.total&&hexDisplayKey(t.coord)!==hexDisplayKey(board.robberLocation)).map(t=>hexDisplayKey(t.coord)):[];
  const robber=h.message==='move robber'||h.message==='play knight'?{from:oldBoard.robberLocation,to:board.robberLocation}:null;

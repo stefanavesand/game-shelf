@@ -47,3 +47,18 @@ body.table-screen{height:var(--viewport-height,100dvh);min-height:0;overflow:hid
 .app-header #help{position:relative}.app-header #help::before{content:'';position:absolute;inset:6px;border:1.5px solid #24532c;border-radius:50%;pointer-events:none}
 
 .game-screen .bot-policy-label{font-size:10px;line-height:1;white-space:nowrap}
+
+.board-wrap:has(.board-zoom) { position: relative; }
+.board-wrap #board[data-zoomed="true"] { touch-action: none; cursor: grab; }
+.board-wrap .board-zoom {
+ position: absolute;
+ inset: 5px 5px auto auto;
+ min-width: 40px;
+ min-height: 40px;
+ padding: 0;
+ border-radius: 50%;
+ font: 700 24px/1 system-ui, sans-serif;
+ background: #fff9e8;
+ color: #164b3e;
+}
+.board-wrap .board-zoom[aria-pressed="true"] { background: #164b3e; color: #fff9e8; }

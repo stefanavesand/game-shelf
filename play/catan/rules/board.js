@@ -1,6 +1,6 @@
 // Origin: stefanavesand/OpenCatan game/engine/base/board.ts; see docs/provenance/CATAN_SOURCE.json.
 import { getHexEdges, getEdgeVertices, getVertexEdges, edgeKey, vertexKey, edgeToPixel } from './geometry.js';
-import { HEX_SIZE } from './geometry.js';
+import { isIslandVoyage, isOutlyingIsland } from './islands.js';
 import { validSetupSettlements } from './setup.js';
 export function landEdges(state) {
     return [...new Map(state.board.tiles.filter(t => t.terrain !== 'water')
@@ -8,7 +8,7 @@ export function landEdges(state) {
 }
 export function validRoads(state, playerId) {
     const occupied = new Set(state.board.roads.map(r => edgeKey(r.edge)));
-    const ownEdges = new Set(state.board.roads.filter(r => r.playerId === playerId).map(r => edgeKey(r.edge)));
+    const ownEdges = new Set(state.board.roads.filter(r => r.type !== 'ship' && r.playerId === playerId).map(r => edgeKey(r.edge)));
     return landEdges(state).filter(edge => !occupied.has(edgeKey(edge)) && getEdgeVertices(edge).some(vertex => {
         const building = state.board.buildings.find(b => vertexKey(b.vertex) === vertexKey(vertex));
         if (building)
@@ -43,7 +43,7 @@ export function bankRates(state, playerId, resource) {
  * use these same vertices, rather than separate decorative port definitions. */
 export function createBasePorts(state) {
     const counts = new Map();
-    for (const tile of state.board.tiles)
+    for (const tile of state.board.tiles.filter(t => t.terrain !== 'water' && (!isIslandVoyage(state) || !isOutlyingIsland(t.coord))))
         for (const edge of getHexEdges(tile.coord)) {
             const key = edgeKey(edge);
             counts.set(key, { edge, count: (counts.get(key)?.count ?? 0) + 1 });

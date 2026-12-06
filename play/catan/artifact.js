@@ -2,7 +2,7 @@
 export const CATAN_ARTIFACT = Object.freeze({
   "schemaVersion": 1,
   "rulesVersion": "2.1.0",
-  "releaseVersion": "0.15.16",
+  "releaseVersion": "0.16.0",
   "breaking": false,
   "compatibilityId": "58d518a1db77c58e3058a48191fab7ea1162578e895cff43899b121be2d9ed7c",
   "files": [
@@ -16,7 +16,7 @@ export const CATAN_ARTIFACT = Object.freeze({
     },
     {
       "path": "play/catan/rules/board.js",
-      "sha256": "ffe27c7d032071d3e932bc58223efc295543e011511440d134016a8ae58459c7"
+      "sha256": "4d601c0df2151d987f5f9a30b64eabd256dcfe24419abdb1fbc5cd4b1f58cc02"
     },
     {
       "path": "play/catan/rules/bot-names.js",
@@ -28,7 +28,7 @@ export const CATAN_ARTIFACT = Object.freeze({
     },
     {
       "path": "play/catan/rules/economy.js",
-      "sha256": "1a28837cbe89162f4b0759a7cd8c2cbd8cab419a691c112b54966333b0138eb5"
+      "sha256": "ccd7da1486b550e6bc9511a8c1b915c7d8dcd94a8c453463d73bb062f322bc5c"
     },
     {
       "path": "play/catan/rules/geometry.js",
@@ -36,7 +36,15 @@ export const CATAN_ARTIFACT = Object.freeze({
     },
     {
       "path": "play/catan/rules/index.js",
-      "sha256": "73daa29188adf1ed188b3bc1a32e30141f07aef2073c328b70dc6ebd0f7045b7"
+      "sha256": "be991e5a909ba8ba5b6ad01d152ea844cdd2aeef35481d193dd8aa1151ab3ceb"
+    },
+    {
+      "path": "play/catan/rules/island-bot.js",
+      "sha256": "d478f5807f03ffb2186ebb4e7bfc48e178acdec8729a60f36c012a70ce67174b"
+    },
+    {
+      "path": "play/catan/rules/islands.js",
+      "sha256": "b2c92fef9254833cd444f1e719b8f92bd7c78f6e050be6697dc5187fc49e005e"
     },
     {
       "path": "play/catan/rules/model.js",
@@ -44,27 +52,27 @@ export const CATAN_ARTIFACT = Object.freeze({
     },
     {
       "path": "play/catan/rules/projection.js",
-      "sha256": "73a189d16d9ca3da60213587d4b91d91024d44100361339297fe1b43075b9e77"
+      "sha256": "b1a8510a92cf78be66d41b7bc70d0305ed8795dd9b42179e7cd8234fe68504e0"
     },
     {
       "path": "play/catan/rules/scenarios.js",
-      "sha256": "8e9cb688ea0cb3405f318ed13fbc037f19fa2630d9ff3b872d0d4be1bf047d79"
+      "sha256": "ecb16e5536478eedf83dd61dda0aea1ec582365b39e7937d307a8b7e44100e97"
     },
     {
       "path": "play/catan/rules/scoring.js",
-      "sha256": "2a5e3c068a7b6621f8fbf6975c6d3059dd7fc1e359d1e252bef3ad99a33fa3f6"
+      "sha256": "c800b557bea86b23487aa35f474d9cba20bf1b7f205367ff300a58b7aee65b85"
     },
     {
       "path": "play/catan/rules/session.js",
-      "sha256": "8b4b6b597edd12fa5b44f2636f763589e1ca1beb9694c8a0b4568961c9d9e5a7"
+      "sha256": "b4c25e97c6d5ad0cb8771acd509be541474d7e137a9c4221438d4a70bd0aa73e"
     },
     {
       "path": "play/catan/rules/setup.js",
-      "sha256": "2ed1c26c58f0172f9313b6f8098834f4d3f90afdefe49e36db6c872be590fc1b"
+      "sha256": "81966a815ef664532b247952f08e335ba88aa875cf7a956786997a65251ba5f7"
     },
     {
       "path": "play/catan/rules/turn.js",
-      "sha256": "e8e9c6a2055ea05e13968721ee01367b128c85f271ad744dc36e0c5e1a331a8f"
+      "sha256": "7a26ac61e5668794f44519eb95ae789539a4692e9b7b27c71caab55d5189e908"
     },
     {
       "path": "play/relay/protocol.js",
@@ -75,5 +83,5 @@ export const CATAN_ARTIFACT = Object.freeze({
       "sha256": "747f9076c7a79b7e067643fb0f644de3261991cf70313284a8085f26cbc4a345"
     }
   ],
-  "digest": "c3cda080d69163b36a4a45f6775b765bcbac99923f348edbacd2d9e450ebc25f"
+  "digest": "2143efb88d04614e67a0d0a75f75469a26f71f91c4e924b04fde6e038a6e482c"
 });

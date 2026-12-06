@@ -1,5 +1,9 @@
 # Game Shelf / OpenCatan — Product Requirements Document
 
+## Island Voyage
+
+The original Island Voyage scenario adds ships, the pirate, Longest Route, and overseas settlement bonuses to three- and four-player Solo and online games. See the [scenario design and verification](docs/ISLAND_VOYAGE.md).
+
 ## Live multiplayer feedback — 2026-11-20
 
 Add optional device-local game sounds, shorter one-direction dice feedback, usable online offer review and recipient-only stolen-resource details. Reduce redundant relay requests while retaining delivery safeguards. See [implementation and backend performance proposal](docs/ONLINE_FEEDBACK.md).

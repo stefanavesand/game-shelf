@@ -3,9 +3,10 @@ import { DEVELOPMENT_CARD_COUNTS } from './model.js';
 import { edgeKey, vertexKey } from './geometry.js';
 import { validCoordinate } from './setup.js';
 import { bankRates, validRoads, validSettlements } from './board.js';
+import {isIslandVoyage,isOverseasVertex,validShips,shipMoves} from './islands.js';
 import { updateScores } from './scoring.js';
 export const RESOURCES = ['brick', 'lumber', 'ore', 'grain', 'wool'];
-export const COSTS = { road: { brick: 1, lumber: 1 }, settlement: { brick: 1, lumber: 1, wool: 1, grain: 1 },
+export const COSTS = { road: { brick: 1, lumber: 1 }, ship: {lumber:1,wool:1}, settlement: { brick: 1, lumber: 1, wool: 1, grain: 1 },
     city: { ore: 3, grain: 2 }, development: { ore: 1, grain: 1, wool: 1 } };
 export function createDeck(randomInt) {
     const deck = Object.entries(DEVELOPMENT_CARD_COUNTS).flatMap(([type, count]) => Array(count).fill(type));
@@ -17,10 +18,14 @@ export function createDeck(randomInt) {
     }
     return deck;
 }
+export function canBuildRoute(state, player) {
+    return (player.roadsRemaining > 0 && validRoads(state, player.id).length) ||
+        (player.shipsRemaining > 0 && validShips(state, player.id).length);
+}
 export function isEconomyAction(action, state) {
     if (state.game.phase.startsWith('setup-'))
         return false;
-    return ['BUILD_ROAD', 'BUILD_SETTLEMENT', 'BUILD_CITY', 'BUY_DEVELOPMENT_CARD', 'BANK_TRADE', 'END_TURN', 'PLAY_KNIGHT', 'PLAY_ROAD_BUILDING', 'PLAY_YEAR_OF_PLENTY', 'PLAY_MONOPOLY'].includes(action.type);
+    return ['BUILD_ROAD','BUILD_SHIP','MOVE_SHIP', 'BUILD_SETTLEMENT', 'BUILD_CITY', 'BUY_DEVELOPMENT_CARD', 'BANK_TRADE', 'END_TURN', 'PLAY_KNIGHT', 'PLAY_ROAD_BUILDING', 'PLAY_YEAR_OF_PLENTY', 'PLAY_MONOPOLY'].includes(action.type);
 }
 /** Pure transition: validate first and commit a complete candidate only on success.
  * The private finite deck is passed separately and is never part of SessionView. */
@@ -33,7 +38,8 @@ export function applyEconomy(input, deck, action, playerId, context) {
         return reject('Only base-game rules are supported');
     if (input.game.currentPlayerId !== playerId)
         return reject('Not your turn');
-    const freeRoad = action.type === 'BUILD_ROAD' && input.game.phase === 'road-building';
+    const ship = action.type === 'BUILD_SHIP';
+    const freeRoad = (ship || action.type === 'BUILD_ROAD') && input.game.phase === 'road-building';
     const cardType = { PLAY_KNIGHT: 'knight', PLAY_ROAD_BUILDING: 'roadBuilding', PLAY_YEAR_OF_PLENTY: 'yearOfPlenty', PLAY_MONOPOLY: 'monopoly' }[action.type];
     const card = cardType ? player.developmentCards.find(c => c.type === cardType && !c.isPlayed && c.turnBought !== input.game.turn) : undefined;
     if (cardType && (!card || player.hasPlayedDevCard || input.game.devCardPlayedThisTurn))
@@ -43,15 +49,21 @@ export function applyEconomy(input, deck, action, playerId, context) {
     let cost = {};
     switch (action.type) {
         case 'BUILD_ROAD':
+        case 'BUILD_SHIP':
             if (!validCoordinate(action.edge, ['NE', 'E', 'SE']))
                 return reject('Invalid edge');
-            if (player.roadsRemaining <= 0)
-                return reject('No roads remaining');
+            if (!(player[ship ? 'shipsRemaining' : 'roadsRemaining'] > 0))
+                return reject('No pieces of this type remaining');
             if (freeRoad && input.game.roadBuildingRemaining <= 0)
                 return reject('No free roads remaining');
-            if (!validRoads(input, playerId).some(e => edgeKey(e) === edgeKey(action.edge)))
-                return reject('Road must be empty, on land and connected to your network');
-            cost = freeRoad ? {} : COSTS.road;
+            if (!(ship ? validShips(input, playerId) : validRoads(input, playerId)).some(e => edgeKey(e) === edgeKey(action.edge)))
+                return reject('Choose a legal edge connected to your network');
+            cost = freeRoad ? {} : COSTS[ship ? 'ship' : 'road'];
+            break;
+        case 'MOVE_SHIP':
+            if (![action.from,action.edge].every(edge => validCoordinate(edge,['NE','E','SE'])) ||
+                !shipMoves(input,playerId).some(move => edgeKey(move.from) === edgeKey(action.from) && edgeKey(move.edge) === edgeKey(action.edge)))
+                return reject('Choose an open ship and a legal destination.');
             break;
         case 'BUILD_SETTLEMENT':
             if (!validCoordinate(action.vertex, ['N', 'S']))
@@ -94,7 +106,7 @@ export function applyEconomy(input, deck, action, playerId, context) {
         }
         case 'PLAY_KNIGHT': break;
         case 'PLAY_ROAD_BUILDING':
-            if (!player.roadsRemaining || !validRoads(input, playerId).length)
+            if (!canBuildRoute(input, player))
                 return reject('No legal roads to place');
             break;
         case 'PLAY_YEAR_OF_PLENTY': {
@@ -129,19 +141,25 @@ export function applyEconomy(input, deck, action, playerId, context) {
     }
     switch (action.type) {
         case 'BUILD_ROAD':
-            state.board.roads.push({ id: context.id(), type: 'road', playerId, playerColor: actor.color, edge: action.edge });
-            actor.roadsRemaining--;
+        case 'BUILD_SHIP':
+            state.board.roads.push({ id: context.id(), type: ship ? 'ship' : 'road', playerId, playerColor: actor.color, edge: action.edge, ...(ship ? {builtTurn:state.game.turn} : {}) });
+            actor[ship ? 'shipsRemaining' : 'roadsRemaining']--;
             if (freeRoad) {
                 state.game.roadBuildingRemaining--;
-                if (!state.game.roadBuildingRemaining || !actor.roadsRemaining || !validRoads(state, playerId).length) {
+                if (!state.game.roadBuildingRemaining || !canBuildRoute(state, actor)) {
                     state.game.phase = state.game.lastRoll ? 'main' : 'roll';
                     state.game.roadBuildingRemaining = 0;
                 }
             }
             break;
+        case 'MOVE_SHIP':
+            state.board.roads.find(route => edgeKey(route.edge) === edgeKey(action.from)).edge = action.edge;
+            state.game.shipMoved = true;
+            break;
         case 'BUILD_SETTLEMENT':
             state.board.buildings.push({ id: context.id(), type: 'settlement', playerId, playerColor: actor.color, vertex: action.vertex });
             actor.settlementsRemaining--;
+            if (isOverseasVertex(state,action.vertex)) actor.islandBonus = 2;
             break;
         case 'BUILD_CITY':
             state.board.buildings.find(b => vertexKey(b.vertex) === vertexKey(action.vertex)).type = 'city';
@@ -171,7 +189,7 @@ export function applyEconomy(input, deck, action, playerId, context) {
             break;
         case 'PLAY_ROAD_BUILDING':
             state.game.phase = 'road-building';
-            state.game.roadBuildingRemaining = Math.min(2, actor.roadsRemaining);
+            state.game.roadBuildingRemaining = Math.min(2, actor.roadsRemaining + (actor.shipsRemaining ?? 0));
             break;
         case 'PLAY_YEAR_OF_PLENTY':
             for (const resource of action.resources) {
@@ -195,6 +213,7 @@ export function applyEconomy(input, deck, action, playerId, context) {
             const next = order[(order.indexOf(playerId) + 1) % order.length];
             state.game.currentPlayerId = next;
             state.game.turn++;
+            if (isIslandVoyage(state)) state.game.shipMoved = false;
             state.game.lastRoll = null;
             state.game.phase = 'roll';
             state.game.turnStartedAt = context.now();
@@ -209,7 +228,7 @@ export function applyEconomy(input, deck, action, playerId, context) {
     if (action.type.startsWith('BUILD_'))
         state.log.log.push({ id: context.id(), timestamp: context.now(),
             turn: state.game.turn, type: 'build', playerId, playerName: actor.name, playerColor: actor.color,
-            message: `${actor.name} ${action.type === 'BUILD_CITY' ? 'upgraded a settlement to a city' : action.type === 'BUILD_ROAD' ? 'built a road' : 'built a settlement'}.`, visibility: 'all' });
+            message: `${actor.name} ${action.type === 'BUILD_CITY' ? 'upgraded a settlement to a city' : action.type === 'BUILD_ROAD' ? 'built a road' : ship ? 'built a ship' : 'built a settlement'}.`, visibility: 'all' });
     updateScores(state);
     return { success: true, state, deck: remaining };
 }

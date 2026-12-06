@@ -1,5 +1,6 @@
 // Origin: stefanavesand/OpenCatan game/engine/setupValidation.ts; see docs/provenance/CATAN_SOURCE.json.
 import { getHexVertices, getHexEdges, getVertexEdges, getEdgeVertices, vertexKey, edgeKey } from './geometry.js';
+import {isIslandVoyage,isOutlyingIsland} from './islands.js';
 const unique = (values, key) => [...new Map(values.map(v => [key(v), v])).values()];
 export function validSetupSettlements(state) {
     const blocked = new Set();
@@ -10,7 +11,7 @@ export function validSetupSettlements(state) {
                 blocked.add(vertexKey(vertex));
         }
     }
-    return unique(state.board.tiles.filter(t => t.terrain !== 'water')
+    return unique(state.board.tiles.filter(t => t.terrain !== 'water' && (!isIslandVoyage(state) || !state.game.setupState || !isOutlyingIsland(t.coord)))
         .flatMap(tile => getHexVertices(tile.coord)), vertexKey).filter(vertex => !blocked.has(vertexKey(vertex)));
 }
 export function validSetupRoads(state) {

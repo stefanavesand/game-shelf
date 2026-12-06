@@ -1,3 +1,6 @@
+import {createBoardNavigation} from './presentation/board-navigation.js';
+import {ISLAND_SCENARIO,isIslandVoyage} from './catan/rules/islands.js';
+import {edgeKey} from './catan/rules/geometry.js';
 import {relayPerformanceSnapshot,resetRelayPerformance} from './relay/transport.js';
 import {createGameAudio} from './presentation/audio.js';
 import {statisticsMarkup} from './presentation/statistics.js';
@@ -31,7 +34,8 @@ import {PlayError} from './core/errors.js';
 import {RESOURCES,RESOURCE_NAMES,CARD_NAMES,CARD_ACTION,ownPlayer,handCount,bundleLabel,uuid} from './core/protocol.js';
 const $=id=>document.getElementById(id),sheet=$('sheet'),reply=$('trade-reply');
 const art=r=>symbol(r==='lumber'?'wood':r);
-let packet=null,saved=null,screen='home',busy=false,ready=false,error=null,notice='',mode='',selection=null,selectionRevision=-1,spatial=[],timer=null,modalRevision=null,modalRoom=null,modalYou=null,modalAction=null,lastRenderKey='',botSince=0,botRevision=-1;
+const boardNavigation=createBoardNavigation();
+let packet=null,saved=null,screen='home',busy=false,ready=false,error=null,notice='',mode='',shipSource=null,selection=null,selectionRevision=-1,spatial=[],timer=null,modalRevision=null,modalRoom=null,modalYou=null,modalAction=null,lastRenderKey='',botSince=0,botRevision=-1;
 let knownGames=[],tradeFeedback=[],accountBusy=false,updateReloadPending=false;
 const audio=createGameAudio();
 const googleAuth=createGoogleAuth(),motion=createGameMotion({onCue:(kind,duration)=>audio.cue(kind,duration)}),movePacer=createMovePacer();
@@ -86,11 +90,23 @@ function cardsPanel(){return developmentCards(view(),{disabled:busy||(!navigator
 function selectSpatial(){
   const v=view();if(!v)return [];
   const automatic=v.state.game.phase.startsWith('setup-')||['robber-move','road-building'].includes(v.state.game.phase);
-  return v.choices.filter(c=>automatic?!!(c.vertex||c.edge||c.type==='MOVE_ROBBER'):c.type===mode);
+  if(mode==='MOVE_SHIP'){
+    const moves=v.choices.filter(c=>c.type===mode);
+    return shipSource===null
+      ?[...new Map(moves.map(move=>[edgeKey(move.from),{type:'SELECT_SHIP',edge:move.from}])).values()]
+      :moves.filter(move=>edgeKey(move.from)===shipSource);
+  }
+  if(isIslandVoyage(v.state)&&(v.state.game.phase.startsWith('setup-road')||v.state.game.phase==='road-building')){
+    const routes=v.choices.filter(c=>c.edge),preferred=routes.filter(c=>c.type.endsWith(mode==='ship-route'?'SHIP':'ROAD'));
+    return preferred.length?preferred:routes;
+  }
+  return v.choices.filter(c=>automatic?!!(c.vertex||c.edge||c.hex):c.type===mode);
 }
 function placements(){
   if(!spatial.length)return '';
-  return `<section class="selection-summary"><p class="spatial-hint">${selection===null?'Tap a highlighted location on the board.':'Preview selected. Confirm your move or choose another location.'}</p><div class="confirm-row">${button('Confirm','confirm','primary',selection===null||blocked())}${button('Cancel','cancel-preview','',blocked())}</div></section>`;
+  const routeToggle=spatial[0].edge&&isIslandVoyage(view().state)&&view().choices.some(c=>c.type==='PLACE_SHIP'||(view().state.game.phase==='road-building'&&c.type==='BUILD_SHIP'))&&view().choices.some(c=>c.type==='PLACE_ROAD'||(view().state.game.phase==='road-building'&&c.type==='BUILD_ROAD'));
+  const routeButtons=routeToggle?button(mode==='ship-route'?'Choose a road':'Choose a ship','route-toggle','',blocked()):'';
+  return `<section class="selection-summary"><p class="spatial-hint">${selection===null?'Tap a highlighted location on the board.':'Preview selected. Confirm your move or choose another location.'}</p><div class="confirm-row">${routeButtons}${button(mode==='MOVE_SHIP'&&shipSource===null?'Select ship':'Confirm','confirm','primary',selection===null||blocked())}${button('Cancel','cancel-preview','',blocked())}</div></section>`;
 }
 function actions(){
  const v=view(),g=v.state.game,types=new Set(v.choices.map(c=>c.type)),main=g.phase==='main'&&!v.offer&&!mode;
@@ -126,7 +142,7 @@ function render(){
     games=recentGames(games,saved?.roomId);
     html=`${recovery()}<section class="home-screen"><p class="eyebrow">Game Shelf</p><h1>Catan</h1><p class="muted">Continue a saved game or start a new one.</p><div class="home-actions">${button('New game','create','primary',blocked())}${button('Join a game','join','',blocked())}</div><section class="saved-games" aria-label="Saved games"><h2>Your games</h2>${games.length?games.map(g=>`<article class="saved-game"><div><h3 title="${esc(g.players.join(' · ')||'Saved game')}">${esc(g.players.join(' · ')||'Saved game')}</h3><p>${g.mode?`${g.mode==='solo'?'Solo':g.mode==='solo-relay'?'Solo via backend':'Online'} · ${g.playerCount||3} players`:'Open to check players and bot level'}${g.scenario?' · '+esc(g.scenario):''}${g.botLevel?' · '+(g.botLevel==='easy'?'Easy':g.botLevel==='hard'?'Hard':g.botLevel==='experimental'?botModelLabel(g.experimentalBot)||'Experimental':g.botLevel==='mixed'?'Standard + '+(botModelLabel(g.experimentalBot)||'Experimental'):'Normal'):''} · ${g.status==='waiting'?'Waiting in lobby':g.status==='ended'?'Finished':'In progress'}</p></div><div class="saved-game-actions">${button(g.status==='ended'?'View result':'Resume game',`resume-game:${g.roomId}`,'',blocked())}<button type="button" class="quiet saved-game-remove" data-action="abandon-game:${esc(g.roomId)}" aria-label="Abandon game" title="Abandon game" ${busy||saved?.pending?'disabled':''}>×</button></div></article>`).join(''):'<p class="muted">No saved games yet. Choose New game to get started.</p>'}<p class="safe-hint">Games opened in this browser appear here. Keep its data to retain your player identity. Solo offline games work without internet. Online modes require internet.</p></section>${accountPanel()}</section>`;
   }
-  else if(['create','join'].includes(screen))html=`${recovery()}<section class="form-card">${button('← Back','home','back-link')}<p class="eyebrow">Catan</p><h1>${screen==='create'?'New game':'Join a game'}</h1><p class="muted">${screen==='create'?(formDraft.gameMode==='solo'?'Play offline against bots. Saved on this device.':'Choose the game size, invite friends, then start. Bots fill any empty seats.'):'Join the lobby before the host starts the game.'}</p><form id="entry-form"><div class="form-fields">${screen==='create'?`${scenarioPicker(formDraft.scenario)}<label for="friendly-robber">Robber rule</label><select id="friendly-robber"><option value="friendly" ${formDraft.friendlyRobber?'selected':''}>Friendly robber</option><option value="normal" ${!formDraft.friendlyRobber?'selected':''}>Normal robber</option></select><p class="muted">Friendly robber protects opponents with 2 or fewer visible victory points from robber placement.</p><label for="player-count">Game size</label><select id="player-count"><option value="3" ${formDraft.playerCount===3?'selected':''}>3 players</option><option value="4" ${formDraft.playerCount===4?'selected':''}>4 players</option></select><label for="game-mode">Play mode</label><select id="game-mode"><option value="friends" ${formDraft.gameMode==='friends'?'selected':''}>Online · invite friends</option><option value="solo" ${formDraft.gameMode==='solo'?'selected':''}>Solo offline · play against bots</option></select><label for="bot-level">Bot level</label><select id="bot-level"><option value="easy" ${formDraft.level==='easy'?'selected':''}>Easy</option><option value="standard" ${formDraft.level==='standard'?'selected':''}>Normal</option><option value="hard" ${formDraft.level==='hard'?'selected':''}>Hard</option></select>`:`<label for="room-id">Room ID</label><input id="room-id" value="${esc(formDraft.room??invitedRoom()??'')}" autocomplete="off"><label for="invite-token">Invitation link or token</label><input id="invite-token" value="${esc(invitationToken||'')}" required autocomplete="off">`}</div><button class="primary" type="submit" ${blocked()||(!navigator.onLine&&(screen==='join'||formDraft.gameMode!=='solo'))?'disabled':''}>${screen==='create'?(formDraft.gameMode==='solo'?'Start solo game':'Create game'):'Join game'}</button></form><p class="safe-hint">${saved?.persistent===false&&client.isLocal()?'Persistent storage was not granted. Your browser may remove local saves.':'Local games stay on this device. Clearing browser data removes saves and identity.'}</p></section>`;
+  else if(['create','join'].includes(screen))html=`${recovery()}<section class="form-card">${button('← Back','home','back-link')}<p class="eyebrow">Catan</p><h1>${screen==='create'?'New game':'Join a game'}</h1><p class="muted">${screen==='create'?(formDraft.gameMode==='solo'?'Play offline against bots. Saved on this device.':'Choose the game size, invite friends, then start. Bots fill any empty seats.'):'Join the lobby before the host starts the game.'}</p><form id="entry-form"><div class="form-fields">${screen==='create'?`${scenarioPicker(formDraft.scenario)}<label for="friendly-robber">Robber rule</label><select id="friendly-robber"><option value="friendly" ${formDraft.friendlyRobber?'selected':''}>Friendly robber</option><option value="normal" ${!formDraft.friendlyRobber?'selected':''}>Normal robber</option></select><p class="muted">Friendly robber protects opponents with 2 or fewer visible victory points from ${formDraft.scenario===ISLAND_SCENARIO?'robber and pirate':'robber'} placement.</p><label for="player-count">Game size</label><select id="player-count"><option value="3" ${formDraft.playerCount===3?'selected':''}>3 players</option><option value="4" ${formDraft.playerCount===4?'selected':''}>4 players</option></select><label for="game-mode">Play mode</label><select id="game-mode"><option value="friends" ${formDraft.gameMode==='friends'?'selected':''}>Online · invite friends</option><option value="solo" ${formDraft.gameMode==='solo'?'selected':''}>Solo offline · play against bots</option></select><label for="bot-level">Bot level</label><select id="bot-level"><option value="easy" ${formDraft.level==='easy'?'selected':''}>Easy</option><option value="standard" ${formDraft.level==='standard'||(formDraft.scenario===ISLAND_SCENARIO&&formDraft.level==='hard')?'selected':''}>Normal</option>${formDraft.scenario===ISLAND_SCENARIO?'':`<option value="hard" ${formDraft.level==='hard'?'selected':''}>Hard</option>`}</select>`:`<label for="room-id">Room ID</label><input id="room-id" value="${esc(formDraft.room??invitedRoom()??'')}" autocomplete="off"><label for="invite-token">Invitation link or token</label><input id="invite-token" value="${esc(invitationToken||'')}" required autocomplete="off">`}</div><button class="primary" type="submit" ${blocked()||(!navigator.onLine&&(screen==='join'||formDraft.gameMode!=='solo'))?'disabled':''}>${screen==='create'?(formDraft.gameMode==='solo'?'Start solo game':'Create game'):'Join game'}</button></form><p class="safe-hint">${saved?.persistent===false&&client.isLocal()?'Persistent storage was not granted. Your browser may remove local saves.':'Local games stay on this device. Clearing browser data removes saves and identity.'}</p></section>`;
   else if(packet?.status==='waiting'&&packet.lobby)html=recovery()+renderLobby();
   else if(packet?.status==='waiting')html=`${recovery()}<section class="form-card"><p class="eyebrow">Your game is ready</p><h1>One seat for a friend.</h1><p class="muted">Share the invitation. Your friend joins from their own browser or installed app.</p>${packet.lobby?.scenario?`<p class="muted">Scenario: ${esc(packet.lobby.scenario)}</p>`:''}<p class="muted">Robber: ${packet.lobby?.friendlyRobber?'Friendly':'Normal'}</p><div class="lobby-seats">${packet.members.map(m=>`<div class="lobby-seat"><span class="avatar ${m.kind==='bot'?'bot':''}">${m.kind==='bot'?'B':'Y'}</span><div><strong>${esc(m.name)}${m.kind==='bot'?` · Bot (${m.level})`:' · You'}</strong><p class="muted">Ready to play</p></div></div>`).join('')}<div class="lobby-seat"><span class="avatar alex">?</span><div><strong>Your friend</strong><p class="muted">Waiting for the invitation</p></div></div></div><div class="lobby-buttons">${button('Share invitation','share','primary',busy)}${button('Check the game','refresh','quiet',busy)}</div><p class="lobby-status">The board opens when your friend joins. You keep your own separate seats.</p></section>`;
   else if(view())html=drawTable();else html=`${recovery()}<section class="empty-state"><h1>Checking your game.</h1><p class="muted">Your saved room and player identity are being restored.</p>${button('Return to start','home','quiet',busy)}</section>`;
@@ -134,7 +150,10 @@ function render(){
   const replaced=html!==renderedHTML;
   if(replaced){$('app').innerHTML=html;renderedHTML=html;renderedBoard=null;}
   const boardKey=$('board')?JSON.stringify([view().state.board,view().state.players.players.map(p=>[p.id,p.color]),view().you,spatial,selection,blocked()]):null;
-  if($('board')&&boardKey!==renderedBoard){draw($('board'),view(),spatial,selection,blocked(),index=>{if(!blocked()){selection=index;selectionRevision=packet.revision;render();announce('Location selected. Confirm to commit it.');}});renderedBoard=boardKey;}
+  if($('board')&&boardKey!==renderedBoard){draw($('board'),view(),spatial,selection,blocked(),index=>{if(!blocked()){selection=index;selectionRevision=packet.revision;render();announce('Location selected. Confirm to commit it.');}});if(isIslandVoyage(view().state)){
+    boardNavigation.attach($('board'),view().id);
+    $('board-zoom').setAttribute('aria-pressed',$('board').dataset.zoomed);
+  }renderedBoard=boardKey;}
 
   activityScroll.restore(feedPosition);audio.observe(packet,{active:screen==='table'&&!!googleAuth.profile()});
   if(sheet.open&&view()&&$('sheet-body').querySelector('.score-detail'))refreshScores(view());
@@ -153,7 +172,7 @@ function apply(next){
   if(!next.ok){notice=next.error.message;if(['room_not_found','session_expired'].includes(next.error.code))throw new PlayError('SESSION_EXPIRED',next.error.message);return;}
   if(packet?.roomId===next.roomId&&packet.revision>next.revision)return;
   const key=`${next.roomId}:${next.revision}:${next.status}`;
-  if(key!==lastRenderKey){selection=null;mode='';lastRenderKey=key;}
+  if(key!==lastRenderKey){selection=null;mode='';shipSource=null;lastRenderKey=key;}
   packet=next;movePacer.observe(next);
   if(screen!=='home'&&!['create','join'].includes(screen))screen='table';
   const bot=next.view?.seats.find(s=>s.id===next.view.state.game.currentPlayerId)?.kind==='bot';
@@ -214,7 +233,12 @@ async function sendAction(action){if(blocked()||!view())return;const roomId=pack
 }
 function choose(candidates,titleText,intro=''){openSheet(titleText,`${intro}<p class="muted">Choose one of the options available to your hand and the bank.</p><form id="choice-form"><label for="move-choice">Your choice</label><select id="move-choice">${candidates.map((c,i)=>`<option value="${i}">${esc(actionLabel(c))}</option>`).join('')}</select><div class="sheet-actions"><button class="primary" type="submit">Confirm choice</button></div></form>`);modalAction=candidates;}
 function actionLabel(c){if(c.type==='BANK_TRADE')return `${c.give.amount} ${RESOURCE_NAMES[c.give.resource]} → ${c.receive.amount} ${RESOURCE_NAMES[c.receive.resource]}`;if(c.type==='PLAY_YEAR_OF_PLENTY')return c.resources.map(r=>RESOURCE_NAMES[r]).join(' + ');if(c.type==='PLAY_MONOPOLY')return RESOURCE_NAMES[c.resource];return c.type.toLowerCase().replaceAll('_',' ');}
-function buildPanel(){const choices=view().choices,costs={BUILD_ROAD:'1 brick + 1 wood',BUILD_SETTLEMENT:'1 brick + 1 wood + 1 grain + 1 wool',BUILD_CITY:'3 ore + 2 grain',BUY_DEVELOPMENT_CARD:'1 ore + 1 grain + 1 wool'};openSheet('Make your next move',`<p class="muted">Preview a piece before committing it. Unavailable builds need more resources, a legal location, or an available piece.</p><div class="scenario-list">${[['BUILD_ROAD','Road'],['BUILD_SETTLEMENT','Settlement'],['BUILD_CITY','City'],['BUY_DEVELOPMENT_CARD','Development card']].map(([type,label])=>button(`${label}<span class="build-cost">${costs[type]}</span>`,`build:${type}`,'',!choices.some(c=>c.type===type))).join('')}</div>`);}
+function buildPanel(){
+ const v=view(),choices=v.choices,costs={BUILD_ROAD:'1 brick + 1 wood',BUILD_SHIP:'1 wood + 1 wool',BUILD_SETTLEMENT:'1 brick + 1 wood + 1 grain + 1 wool',BUILD_CITY:'3 ore + 2 grain',BUY_DEVELOPMENT_CARD:'1 ore + 1 grain + 1 wool'};
+ const options=[['BUILD_ROAD','Road'],['BUILD_SETTLEMENT','Settlement'],['BUILD_CITY','City'],['BUY_DEVELOPMENT_CARD','Development card']];
+ if(isIslandVoyage(v.state))options.splice(1,0,['BUILD_SHIP','Ship'],['MOVE_SHIP','Move a ship']);
+ openSheet('Make your next move',`<p class="muted">Preview a piece before committing it. Unavailable builds need more resources, a legal location, or an available piece.</p><div class="scenario-list">${options.map(([type,label])=>button(label+(costs[type]?`<span class="build-cost">${costs[type]}</span>`:''),`build:${type}`,'',!choices.some(c=>c.type===type))).join('')}</div>`);
+}
 function tradeResponses(trade){
  if(!trade)return '';
  return `<section class="trade-responses" aria-label="Trade responses" role="status" aria-live="polite"><p>${trade.status==='accepted'?`${esc(name(trade.by))} accepted. Trade completed.`:trade.status==='declined'?'Everyone declined. Edit your offer and try again.':trade.status==='cancelled'?'Offer cancelled.':trade.status==='replaced'?'Offer replaced.':'First acceptance completes one trade.'}</p><ul>${offerRecipients(trade).map(id=>`<li><span>${esc(name(id))}</span><strong>${trade.responses?.[id]==='accepted'?'Accepted':trade.responses?.[id]==='declined'?'Declined':trade.status&&trade.status!=='waiting'?'Closed':'Waiting'}</strong></li>`).join('')}</ul></section>`;
@@ -416,7 +440,7 @@ async function dispatch(action,el){
   if(action==='home'){overlays.closeDrawer();if(saved?.pending){notice='Your original move still needs to be resolved.';render();return;}closeSheet();knownGames=await client.games();setScreen('home');return;}
   if(action==='resume'){closeSheet();setScreen('table');await sync();return;}
   if(action==='create'||action==='solo'||action==='join'){if(action!=='join'){formDraft.gameMode=action==='solo'?'solo':'friends';}begin(action==='solo'?'create':action);return;}
-  if(action==='room'){openSheet('Your game',`<p class="muted">${esc(packet?.members?.map(m=>m.name).join(', ')||'Your room')}</p><p class="muted">Robber: ${view()?.state.game.settings.friendlyRobber?'Friendly':'Normal'}</p><div class="scenario-list">${solo()?`<p class="muted">${packet.relaySolo?'Solo via backend':'Solo'} · you and ${packet.members.filter(m=>m.kind==='bot').length} bots. No invitation is needed.</p>${packet.botPolicy?'<p class="muted">Strategic bot · shared build and trade plans.</p>':''}`:button('Invitation details','share')}${button('Check the game','refresh')}${button('Return to start','home')}</div><p class="safe-hint">Keep this browser or installation to retain your player identity. ${client.isLocal()?'This game is saved locally and works offline.':'Internet play pauses without a connection.'}</p>`);return;}
+  if(action==='room'){openSheet('Your game',`<p class="muted">${esc(packet?.members?.map(m=>m.name).join(', ')||'Your room')}</p><p class="muted">Robber: ${view()?.state.game.settings.friendlyRobber?'Friendly':'Normal'}</p><div class="scenario-list">${solo()?`<p class="muted">${packet.relaySolo?'Solo via backend':'Solo'} · you and ${packet.members.filter(m=>m.kind==='bot').length} bots. No invitation is needed.</p>${isIslandVoyage(view().state)?'<p class="muted">Island bots plan routes and overseas settlements.</p>':packet.botPolicy?'<p class="muted">Strategic bot · shared build and trade plans.</p>':''}`:button('Invitation details','share')}${button('Check the game','refresh')}${button('Return to start','home')}</div><p class="safe-hint">Keep this browser or installation to retain your player identity. ${client.isLocal()?'This game is saved locally and works offline.':'Internet play pauses without a connection.'}</p>`);return;}
   if(action==='share'){showInvitation();return;}
   if(action==='copy'){try{await navigator.clipboard.writeText($('invite-link').value);$('copy-result').textContent='Invitation copied.';}catch{$('invite-link').select();$('copy-result').textContent='Select and copy the invitation manually.';}return;}
   if(action==='results'){resultPanel();return;}
@@ -426,11 +450,18 @@ async function dispatch(action,el){
   if(action.startsWith('card:')){cardPanel(Number(action.split(':')[1]));return;}
   if(action==='skip-offer'){if(!blocked()&&unavailableIncomingOffer(view()))await sync();return;}
   if(action==='offer'){offerPanel();return;}
+  if(action==='board-zoom'&&$('board')){$('board-zoom').setAttribute('aria-pressed',boardNavigation.toggle($('board')));return;}
   if(blocked()||!view())return;
   if(action==='build'){buildPanel();return;}
-  if(action.startsWith('build:')){if(staleModal())return;const type=action.slice(6);if(type==='BUY_DEVELOPMENT_CARD'){const choice=view().choices.find(c=>c.type===type);if(choice)await sendAction(choice);return;}mode=type;selection=null;closeSheet();render();return;}
-  if(action==='confirm'){if(selectionRevision===packet.revision&&spatial[selection])await sendAction(spatial[selection]);return;}
-  if(action==='cancel-preview'){selection=null;mode='';render();return;}
+  if(action.startsWith('build:')){if(staleModal())return;const type=action.slice(6);if(type==='BUY_DEVELOPMENT_CARD'){const choice=view().choices.find(c=>c.type===type);if(choice)await sendAction(choice);return;}mode=type;shipSource=null;selection=null;closeSheet();render();return;}
+  if(action==='route-toggle'){mode=mode==='ship-route'?'':'ship-route';selection=null;render();return;}
+  if(action==='confirm'){
+   const choice=selectionRevision===packet.revision?spatial[selection]:null;
+   if(choice?.type==='SELECT_SHIP'){shipSource=edgeKey(choice.edge);selection=null;render();}
+   else if(choice)await sendAction(choice);
+   return;
+  }
+  if(action==='cancel-preview'){selection=null;mode='';shipSource=null;render();return;}
   if(action.startsWith('quick:')){const choice=view().choices.find(c=>c.type===action.slice(6));if(choice)await sendAction(choice);return;}
   if(action==='trade'){tradePanel();return;}
   if(action==='bank'){tradePanel('bank');return;}
