@@ -19,6 +19,21 @@ test('Island Voyage offers Easy and Normal, places a starting ship and survives 
   await page.getByRole('button',{name:'Start solo game',exact:true}).click();
   const board=page.locator('#board'),zoom=page.getByRole('button',{name:'Zoom board'});
   await expect(board).toBeVisible();
+  const seams=await board.locator('[data-board-seam]').evaluateAll(lines=>lines.map(line=>line.dataset.boardSeam));
+  expect(seams.length).toBeGreaterThan(100);
+  expect(new Set(seams).size).toBe(seams.length);
+  expect(await board.evaluate(svg=>{
+   const gesture=new Event('gesturestart',{bubbles:true,cancelable:true});
+   return !svg.dispatchEvent(gesture)&&getComputedStyle(svg.parentElement).touchAction==='none';
+  })).toBe(true);
+  await page.getByRole('button',{name:'Open menu'}).click();
+  await page.getByRole('button',{name:'Help & rules',exact:true}).click();
+  await expect(page.getByLabel('Rules',{exact:true})).toHaveValue('island');
+  await page.getByLabel('Topic',{exact:true}).selectOption({label:'Shipping and moving ships'});
+  await expect(page.locator('#help-content')).toContainText('Build ships on edges touching sea');
+  await page.getByLabel('Rules',{exact:true}).selectOption('basic');
+  await expect(page.getByRole('option',{name:'Shipping and moving ships',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Close panel'}).click();
   const overview=await board.getAttribute('viewBox');
   await zoom.click();
   await expect(zoom).toHaveAttribute('aria-pressed','true');

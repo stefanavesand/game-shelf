@@ -1,3 +1,4 @@
+import {getHexEdges,edgeKey} from './catan/rules/geometry.js';
 import {edgeDisplayKey,vertexDisplayKey,hexDisplayKey} from './presentation/move-events.js';
 
 // Independently implemented pointy-hex rendering for the deployed v1 wire format.
@@ -16,21 +17,35 @@ const tiles={hills:['#cb8661','brick','Brick'],forest:['#729978','wood','Wood'],
 const n=(tag,attrs={},text)=>{const el=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(attrs))el.setAttribute(k,String(v));if(text!==undefined)el.textContent=text;return el;};
 const p=pos=>({x:pos.x+320,y:pos.y+275});
 export function choicePoint(choice){if(choice.vertex)return p(vertexPoint(choice.vertex));if(choice.edge){const[a,b]=edgePoints(choice.edge);return p({x:(a.x+b.x)/2,y:(a.y+b.y)/2});}if(choice.hex)return p(center(choice.hex));return null;}
+// Safari dispatches native pinch gestures in installed web apps.
+const preventBoardZoom=event=>event.preventDefault();
 export function draw(root,view,choices,selected,disabled,onSelect){
+  root.addEventListener('gesturestart',preventBoardZoom,{passive:false});
+  root.addEventListener('gesturechange',preventBoardZoom,{passive:false});
   root.replaceChildren();root.setAttribute('viewBox','0 0 640 550');root.setAttribute('preserveAspectRatio','xMidYMid meet');
-  const frame=[];
+  const frame=[], seams=new Map();
   for(const tile of view.state.board.tiles){const c=p(center(tile.coord)),[fill,art,name]=tiles[tile.terrain]||tiles.desert,group=n('g',{'aria-hidden':true,'data-motion-tile':hexDisplayKey(tile.coord),'data-motion-key':hexDisplayKey(tile.coord)});
     const points=Array.from({length:6},(_,i)=>({x:c.x+SIZE*Math.cos((i*60-30)*Math.PI/180),y:c.y+SIZE*Math.sin((i*60-30)*Math.PI/180)}));
     frame.push(...points);
+    for(const edge of getHexEdges(tile.coord)){
+      const key=edgeKey(edge),land=art!==null;
+      if(land||!seams.has(key))seams.set(key,{edge,land});
+    }
     const outline=points.map(v=>`${v.x},${v.y}`).join(' '),clipId=`terrain-${tile.coord.q}-${tile.coord.r}`;
     const clip=n('clipPath',{id:clipId});clip.append(n('polygon',{points:outline}));group.append(clip);
     if(art)group.append(n('image',{href:`./art/terrain-${art}.webp`,x:c.x-Math.sqrt(3)*SIZE/2,y:c.y-SIZE,width:Math.sqrt(3)*SIZE,height:SIZE*2,preserveAspectRatio:'none','clip-path':`url(#${clipId})`}));
-    group.append(n('polygon',{points:outline,fill:art?'none':fill,stroke:art?'#fff4d3':'#91b5b7','stroke-width':art?3:1}));
+    group.append(n('polygon',{points:outline,fill:art?'none':fill}));
     if(!art)group.append(n('path',{d:`M${c.x-17} ${c.y+5}q6-5 12 0t12 0t12 0`,fill:'none',stroke:'#7ea8aa','stroke-width':1.4}));
     if(tile.hasPirate)group.append(n('path',{d:`M${c.x-13} ${c.y+5}h26l-6 7h-14Z M${c.x} ${c.y+2}v-19l10 15h-17Z`,fill:'#37453c',stroke:'#fff8e9','stroke-width':1.5}));
     if(tile.number){group.append(n('circle',{cx:c.x,cy:c.y-13,r:15,fill:'#fff7da',stroke:'#8c845e','stroke-width':.65}));group.append(n('text',{x:c.x,y:c.y-13,'text-anchor':'middle','dominant-baseline':'central','font-size':21,'font-family':'Georgia,serif','font-weight':700,fill:[6,8].includes(tile.number)?'#9b3c2b':'#263d30'},tile.number));}
     const robber=view.state.board.robberLocation;if(robber.q===tile.coord.q&&robber.r===tile.coord.r)group.append(n('path',{d:`M${c.x+20} ${c.y-18}a6 6 0 1 1 12 0l4 18h-20Z`,'data-motion-robber':'',fill:'#37453c',stroke:'#fff8e9','stroke-width':1.5}));root.append(group);
   }
+  const grid=n('g',{'aria-hidden':'true','pointer-events':'none'});
+  for(const {edge,land} of [...seams.values()].sort((a,b)=>Number(a.land)-Number(b.land))){
+    const [a,b]=edgePoints(edge).map(p);
+    grid.append(n('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:land?'#fff4d3':'#91b5b7','stroke-width':land?3:1,'stroke-linecap':'round','data-board-seam':edgeKey(edge)}));
+  }
+  root.append(grid);
   const players=view.state.players.players;
   for(const port of view.state.board.ports){
    const [a,b]=edgePoints(port.edge),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},length=Math.hypot(b.x-a.x,b.y-a.y),normal={x:(b.y-a.y)/length,y:-(b.x-a.x)/length},outward=normal.x*mid.x+normal.y*mid.y>=0?1:-1,pos=p({x:mid.x+normal.x*outward*23,y:mid.y+normal.y*outward*23});

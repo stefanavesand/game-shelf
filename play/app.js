@@ -24,7 +24,7 @@ import {createOverlays} from './presentation/overlays.js';
 import {createGoogleAuth,isGoogleReturn} from './core/google-auth.js';
 import {withUpdateLock} from './lifecycle.js';
 import {canSupplyOffer,updateTradeFeedback,unavailableIncomingOffer,resolveUnavailableOffers} from './trade-feedback.js';
-import {CARD_RULES,ACTION_CARD_TIMING} from './help.js';
+import {cardRules,ACTION_CARD_TIMING} from './help.js';
 import {setupPwa} from './pwa.js';
 import {offerDraft,offerIssue,tradeLimit,tradeLabel,bankChoices,bankBundles,bankTradeLimit,multipleBankTrade,ownedPorts,displayedBankRate} from './trade.js';
 import {client} from './session.js';
@@ -241,7 +241,7 @@ function buildPanel(){
 }
 function tradeResponses(trade){
  if(!trade)return '';
- return `<section class="trade-responses" aria-label="Trade responses" role="status" aria-live="polite"><p>${trade.status==='accepted'?`${esc(name(trade.by))} accepted. Trade completed.`:trade.status==='declined'?'Everyone declined. Edit your offer and try again.':trade.status==='cancelled'?'Offer cancelled.':trade.status==='replaced'?'Offer replaced.':'First acceptance completes one trade.'}</p><ul>${offerRecipients(trade).map(id=>`<li><span>${esc(name(id))}</span><strong>${trade.responses?.[id]==='accepted'?'Accepted':trade.responses?.[id]==='declined'?'Declined':trade.status&&trade.status!=='waiting'?'Closed':'Waiting'}</strong></li>`).join('')}</ul></section>`;
+ return `<section class="trade-responses" aria-label="Trade responses" role="status" aria-live="polite"><p>${trade.status==='accepted'?`${esc(name(trade.by))} accepted. Trade completed.`:trade.status==='declined'?'Everyone declined. Edit your offer and try again.':trade.status==='cancelled'?'Offer cancelled.':trade.status==='replaced'?'Offer replaced.':'First acceptance completes one trade.'}</p><ul>${offerRecipients(trade).map(id=>`<li><span>${esc(name(id))}</span><strong>${trade.responses?.[id]==='accepted'?'Accepted':trade.responses?.[id]==='declined'?'Declined':trade.status&&trade.status!=='waiting'?'No response':'Waiting'}</strong></li>`).join('')}</ul></section>`;
 }
 function offerPanel(){
  const v=view(),o=v.offer;if(!o)return;const mine=o.from===v.you;
@@ -331,7 +331,7 @@ function updateDiscard(){
 function discardPanel(){const v=view(),me=ownPlayer(v);openSheet(`Return ${v.state.game.discardAmounts[v.you]} cards`,`<p class="muted">Choose the required number of cards. Their types stay private.</p><form id="discard-form"><div class="discard-grid">${RESOURCES.map(r=>`<div class="discard-row" data-discard-resource="${r}"><span class="discard-resource">${art(r)}${RESOURCE_NAMES[r]}</span><div class="trade-stepper discard-stepper">${button('−',`discard-remove:${r}`,'icon-button').replace('data-action',`aria-label="Remove ${RESOURCE_NAMES[r]} from return" data-action`)}<output aria-label="${RESOURCE_NAMES[r]} to return">0</output>${button('+',`discard-add:${r}`,'icon-button').replace('data-action',`aria-label="Add ${RESOURCE_NAMES[r]} to return" data-action`)}<input type="hidden" id="discard-${r}" name="${r}" value="0"></div><span>${me.resources[r]} in hand</span></div>`).join('')}</div><p id="discard-total" class="muted">0 selected</p><p id="form-error" class="error-text" role="alert"></p><div class="sheet-actions"><button class="primary" type="submit">Confirm discard</button></div></form>`);itemPages($('discard-form'),'.discard-row',{label:'Resource page',perPage:()=>innerHeight<500?2:5});updateDiscard();}
 function cardPanel(index){
  const v=view(),card=ownPlayer(v).developmentCards.filter(c=>!c.isPlayed)[index];if(!card)return;
- const rules=CARD_RULES[card.type],choices=v.choices.filter(c=>c.type===CARD_ACTION[card.type]);
+ const rules=cardRules(isIslandVoyage(v.state))[card.type],choices=v.choices.filter(c=>c.type===CARD_ACTION[card.type]);
  const text=`<p>${esc(rules.effect)}</p><p>${esc(rules.timing)}</p>${card.type==='victoryPoint'?'':`<p class="muted">${esc(ACTION_CARD_TIMING)}</p>`}`;
  if(card.type==='victoryPoint'){openSheet('A private victory point',text);return;}
  let reason=blocked()?'Resolve any pending move and reconnect before playing.':card.turnBought===v.state.game.turn?'This card was bought this turn. It becomes playable on a later turn.':v.state.game.currentPlayerId!==v.you?'You can only play this card on your own turn.':v.state.game.devCardPlayedThisTurn||ownPlayer(v).hasPlayedDevCard?'You have already played an action development card this turn.':!choices.length?'Finish the current phase, or check that this card has an available effect.':'';
@@ -340,7 +340,7 @@ function cardPanel(index){
  openSheet(CARD_NAMES[card.type],text+`<div class="sheet-actions">${button('Not now','close','quiet')}${button(`Play ${CARD_NAMES[card.type]}`,'modal-confirm','primary',blocked())}</div>`);modalAction=choices[0];
 }
 function connectionTimingPanel(){const rows=relayPerformanceSnapshot();openSheet('Connection timing',`<p class="muted">Up to 120 recent HTTP requests since page load or the last reset. Times include network and server work, excluding animation and local bot thinking. A single human tests the relay, not a second client’s synchronization.</p>${rows.map(r=>`<article class="connection-sample"><strong>${esc(r.op)}</strong><p>${r.count} requests · ${r.failures} failed · median ${r.medianMs} ms · p95 ${r.p95Ms} ms</p></article>`).join('')||'<p>No requests measured yet.</p>'}<div class="sheet-actions">${button('Refresh measurements','connection-timing','quiet')}${button('Reset measurements','connection-timing-reset','quiet')}${button('Close','close','primary')}</div>`);itemPages($('sheet-body'),'.connection-sample',{label:'Operation page',perPage:()=>innerHeight<500?1:3});}
-function helpPanel(){showHelp(openSheet);}
+function helpPanel(){showHelp(openSheet,view()?isIslandVoyage(view().state):formDraft.scenario===ISLAND_SCENARIO);}
 function scorePanel(playerId){showScores(view(),openSheet,playerId);}
 
 async function statisticsPanel(tab='game'){

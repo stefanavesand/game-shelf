@@ -2,7 +2,7 @@ import {scoreBreakdowns} from './scores.js';
 import {esc,button} from './html.js';
 import {itemPages} from './dialog-pages.js';
 import {RESOURCES,RESOURCE_NAMES,CARD_NAMES,ownPlayer,handCount} from '../core/protocol.js';
-import {CARD_RULES,ACTION_CARD_TIMING,HELP_SECTIONS} from '../help.js';
+import {cardRules,ACTION_CARD_TIMING,helpSections} from '../help.js';
 import {symbol} from './art.js';
 const $=id=>document.getElementById(id),art=r=>symbol(r==='lumber'?'wood':r);
 // Secondary presentation components receive an authorized view and an overlay opener.
@@ -12,12 +12,13 @@ export function developmentCards(v,{disabled=false}={}){
   return `<section class="panel-section development-section"><p class="panel-label">Your development cards</p>${cards.map((c,index)=>`<button class="card-button" data-action="card:${index}" ${disabled?'disabled':''}><span class="card-icon" aria-hidden="true">♞</span><span class="card-title">${CARD_NAMES[c.type]}${c.type==='victoryPoint'?' <span class="card-note">Private point</span>':c.turnBought===v.state.game.turn?' <span class="card-note">Next turn</span>':''}</span><span>→</span></button>`).join('')}</section>`;
 }
 
-export function showHelp(openSheet){
- const topics=[...HELP_SECTIONS,...Object.entries(CARD_RULES).map(([type,rules])=>[CARD_NAMES[type],rules.effect+' '+rules.timing+(type==='victoryPoint'?'':' '+ACTION_CARD_TIMING)])];
- openSheet('Help & rules',`<label for="help-topic">Topic</label><select id="help-topic">${topics.map(([heading],i)=>`<option value="${i}">${esc(heading)}</option>`).join('')}</select><section id="help-content"></section><div class="help-pages"><button type="button" id="help-back">Previous</button><span id="help-page"></span><button type="button" id="help-next">Next</button></div>`);
+export function showHelp(openSheet,island=false){
+ let topics;
+ openSheet('Help & rules',`<label for="help-rules">Rules</label><select id="help-rules"><option value="basic">Basic Catan</option><option value="island" ${island?'selected':''}>Island Voyage</option></select><label for="help-topic">Topic</label><select id="help-topic"></select><section id="help-content"></section><div class="help-pages"><button type="button" id="help-back">Previous</button><span id="help-page"></span><button type="button" id="help-next">Next</button></div>`);
  let part=0;const chunks=text=>{const sentences=text.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[text],result=[];for(const sentence of sentences){if(result.length&&result.at(-1).length+sentence.length<360)result[result.length-1]+=sentence;else result.push(sentence);}return result;};
  const draw=()=>{const [heading,text]=topics[Number($('help-topic').value)],pages=chunks(text);part=Math.min(part,pages.length-1);$('help-content').innerHTML=`<h3>${esc(heading)}</h3><p>${esc(pages[part])}</p>`;$('help-back').disabled=part===0;$('help-next').disabled=part===pages.length-1;$('help-page').textContent=`${part+1} / ${pages.length}`;};
- $('help-topic').onchange=()=>{part=0;draw();};$('help-back').onclick=()=>{part--;draw();};$('help-next').onclick=()=>{part++;draw();};draw();
+ const load=()=>{const voyage=$('help-rules').value==='island';topics=[...helpSections(voyage),...Object.entries(cardRules(voyage)).map(([type,rules])=>[CARD_NAMES[type],rules.effect+' '+rules.timing+(type==='victoryPoint'?'':' '+ACTION_CARD_TIMING)])];$('help-topic').innerHTML=topics.map(([heading],i)=>`<option value="${i}">${esc(heading)}</option>`).join('');part=0;draw();};
+ $('help-rules').onchange=load;$('help-topic').onchange=()=>{part=0;draw();};$('help-back').onclick=()=>{part--;draw();};$('help-next').onclick=()=>{part++;draw();};load();
 }
 export function showScores(v,openSheet,playerId=v.you){const scores=scoreBreakdowns(v),g=v.state.game;openSheet(g.phase==='ended'?'Final score breakdown':'Score breakdown',scores.map(s=>`<section class="score-detail" data-score-player="${esc(s.id)}"><h3 class="score-heading">${esc(s.name)} · ${s.total} VP</h3><dl><dt>Settlements <small>(1 VP each)</small></dt><dd data-score="settlements">${s.settlements}</dd><dt>Cities <small>(2 VP each)</small></dt><dd data-score="cities">${s.cities*2}</dd><dt>${s.island===undefined?'Longest Road':'Longest Route'}</dt><dd data-score="road">${s.road}</dd><dt>Largest Army</dt><dd data-score="army">${s.army}</dd>${s.island===undefined?'':`<dt>Overseas settlement bonus</dt><dd data-score="island">${s.island}</dd>`}<dt>Victory Point cards${s.own&&!s.final?' · private':''}</dt><dd data-score="cards">${s.cards===null?'Hidden':s.cards}</dd></dl><p class="score-progress">${s.roadLength} connected ${s.island===undefined?'roads':'route segments'} · ${s.armySize} knights played</p></section>`).join('')+'<p class="muted score-note">Awards are worth 2 VP each; ties keep the holder. Opponents’ VP cards stay hidden during play. Final scores include all VP cards.</p>');
  itemPages($('sheet-body'),'.score-detail',{label:'Player',labels:scores.map(s=>s.name)});const select=$('sheet-body').querySelector('select[aria-label="Player"]');if(select){select.value=String(Math.max(0,scores.findIndex(s=>s.id===playerId)));select.dispatchEvent(new Event('change'));select.focus();}

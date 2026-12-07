@@ -137,3 +137,22 @@ test('Island Voyage online host and guest replay a starting ship and reopen with
  assert.equal(guest.game.state.snapshot.state.board.roads[0].type,'ship');
  assert.deepEqual(guest.lobby.scenario,config.scenario);
 });
+
+test('Island Voyage bots keep their cards when a paid road cannot expand or claim an award',()=>{
+ const config=catanConfig([{id:'a',name:'A'}],{seed:7,scenario:{id:'island-voyage',version:1}});
+ let state=module.initialize(config,{gameId:'save-for-ships'});
+ while(state.snapshot.state.game.phase.startsWith('setup-')){
+  const actor=eligibleActors(state.snapshot)[0];
+  const action=module.view(state,actor).choices.find(choice=>choice.type!=='PLACE_SHIP');
+  state=module.apply(state,'a',{actor,action},{},{coordinatorId:'a'});
+ }
+ const board=state.snapshot.state,player=board.players.players.find(p=>p.id==='a');
+ board.game.phase='main';
+ board.game.currentPlayerId='a';
+ board.game.longestRoad={playerId:'a',value:5};
+ player.settlementsRemaining=0;
+ Object.assign(player.resources,{brick:1,lumber:1,wool:0,ore:0,grain:0});
+ const view=module.view(state,'a');
+ assert.ok(view.choices.some(c=>c.type==='BUILD_ROAD'));
+ assert.notEqual(botDecision(view,'standard').type,'BUILD_ROAD');
+});

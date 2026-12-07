@@ -62,3 +62,5 @@ body.table-screen{height:var(--viewport-height,100dvh);min-height:0;overflow:hid
  color: #164b3e;
 }
 .board-wrap .board-zoom[aria-pressed="true"] { background: #164b3e; color: #fff9e8; }
+
+.game-screen .board-wrap { touch-action: none; }

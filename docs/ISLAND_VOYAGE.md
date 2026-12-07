@@ -27,12 +27,21 @@ map, scoring target and overseas bonus.
   their previous recipe formats and move hashes. An older installation needs
   the new release to open an Island Voyage lobby.
 
+## In-game guide and zoom
+
+Help & rules opens to Island Voyage during an island game. The Rules selector
+switches between Basic Catan and Island Voyage. Use the board's zoom button to
+inspect a smaller area and drag to pan. A pinch starting on the board leaves
+the game layout at its current scale.
+
 ## Bots and evaluation
 
 Easy and Normal both use the island heuristic for sailing. The base heuristic
 handles ordinary economy, building and trading decisions. The island layer
 ranks coastal starts, follows a sea-edge graph toward legal overseas sites,
-prioritizes the overseas bonus, and evaluates pirate moves. It uses the same
+prioritizes the overseas bonus, and evaluates pirate moves. Paid roads must
+open a settlement site, enable a short land expansion when no site is already
+reachable, or claim Longest Route. It uses the same
 authorized view as a human. Hard's trained Road Plan remains available for
 Classic and Random Island.
 

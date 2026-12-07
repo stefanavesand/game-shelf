@@ -1,4 +1,6 @@
 import {botDecision as baseDecision,settlementValue} from './bot.js';
+import {validRoads,validSettlements} from './board.js';
+import {roadLength} from './scoring.js';
 import {validSetupSettlements} from './setup.js';
 import {getHexEdges,getEdgeVertices,getVertexEdges,edgeKey,vertexKey} from './geometry.js';
 import {isIslandVoyage,isOverseasVertex} from './islands.js';
@@ -34,12 +36,38 @@ function bestBy(items,score){
     return items.reduce((best,item)=>!best||score(item)>score(best)?item:best,null);
 }
 
+function productiveRoads(state, player, choices) {
+    const roads = choices.filter(choice => choice.type === 'BUILD_ROAD');
+    if (!roads.length) return new Set();
+    const id = player.id;
+    const available = new Set(validSettlements(state,id).map(vertexKey));
+    const award = state.game.longestRoad;
+    const awardLength = Math.max(5, (award?.value ?? 0) + 1);
+    const add = (position, edge) => ({
+        ...position, board:{...position.board, roads:[...position.board.roads,{type:'road', playerId:id, edge}]},
+    });
+    const opensSite = next => validSettlements(next,id).some(vertex => !available.has(vertexKey(vertex)));
+    const candidates = roads.map(choice => [choice,add(state,choice.edge)]);
+    const direct = candidates.filter(([,next]) =>
+        (player.settlementsRemaining > 0 && opensSite(next)) ||
+        (award?.playerId !== id && roadLength(next,id) >= awardLength)
+    );
+    if (direct.length || available.size || player.settlementsRemaining <= 0 || player.roadsRemaining < 2)
+        return new Set(direct.map(([choice])=>choice));
+    // Reserve longer land expansion for positions without a settlement site.
+    return new Set(candidates.filter(([,next]) =>
+        validRoads(next,id).some(edge => opensSite(add(next,edge)))
+    ).map(([choice])=>choice));
+}
+
 export function botDecision(view,level) {
     const {state,you,choices}=view;
     if(!isIslandVoyage(state))return baseDecision(view,level);
     const own=state.players.players.find(p=>p.id===you);
     const sailingChoices=choices.filter(c=>sailing.has(c.type));
-    const base=choices.filter(c=>!sailing.has(c.type)&&c.type!=='MOVE_PIRATE');
+    const roads=state.game.phase==='main'?productiveRoads(state,own,choices):null;
+    const base=choices.filter(c=>!sailing.has(c.type)&&c.type!=='MOVE_PIRATE'&&
+        (!roads||c.type!=='BUILD_ROAD'||roads.has(c)));
     const overseas=choices.filter(c=>c.type==='BUILD_SETTLEMENT'&&isOverseasVertex(state,c.vertex));
     if(!own.islandBonus&&overseas.length)return bestBy(overseas,c=>settlementValue(view,c.vertex));
 
