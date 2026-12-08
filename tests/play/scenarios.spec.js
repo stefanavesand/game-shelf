@@ -35,6 +35,15 @@ test('Island Voyage offers Hard, places a starting ship and survives an offline 
   await page.getByLabel('Rules',{exact:true}).selectOption('basic');
   await expect(page.getByRole('option',{name:'Shipping and moving ships',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Close panel'}).click();
+  const frame=await board.evaluate(svg=>{
+   const box=svg.viewBox.baseVal;
+   const sea=[...svg.querySelectorAll('[data-motion-tile]')].filter(tile=>!tile.querySelector('image'));
+   return sea.some(tile=>{
+    const bounds=tile.querySelector(':scope > polygon').getBBox();
+    return bounds.x<box.x || bounds.x+bounds.width>box.x+box.width;
+   });
+  });
+  expect(frame).toBe(true);
   const overview=await board.getAttribute('viewBox');
   await zoom.click();
   await expect(zoom).toHaveAttribute('aria-pressed','true');

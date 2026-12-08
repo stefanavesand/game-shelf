@@ -1,5 +1,5 @@
 import {MOTION_DEFAULTS,motionInterval} from './motion-settings.js';
-import {BOT_OFFER_MS,BOT_RESPONSE_MIN_MS,BOT_RESPONSE_MAX_MS} from '../bots/trade-timing.js';
+import {BOT_OFFER_MS,BOT_RESPONSE_MIN_MS,BOT_RESPONSE_MAX_MS,HUMAN_BOT_OFFER_MS,HUMAN_TRADE_HEAD_START_MS} from '../bots/trade-timing.js';
 import {pendingTradeRecipients} from '../catan/rules/session.js';
 
 // Foreground pacing leaves headless games and the replicated rules deterministic.
@@ -12,16 +12,18 @@ export function createMovePacer({now=Date.now,delay=BOT_ACTION_MS,random=Math.ra
   if(!offer||!packet.botTradeCoordinator){trade=null;tradeRetry=0;return;}
   const token=JSON.stringify([packet.roomId,offer.id]);
   if(trade?.token===token)return;
-  const storeKey='game-shelf-bot-trade-v1:'+packet.roomId;
+  const storeKey='game-shelf-bot-trade-v2:'+packet.roomId;
   let stored;try{stored=JSON.parse(storage?.getItem(storeKey)||'null');}catch{}
   if(stored?.token===token){trade=stored;tradeRetry=0;return;}
   const started=now(),bots=packet.view.seats.filter(seat=>seat.kind==='bot');
   const botOffer=bots.some(seat=>seat.id===offer.from);
-  const responses=bots.filter(seat=>pendingTradeRecipients(offer).includes(seat.id))
-    .map(seat=>({actor:seat.id,at:started+BOT_RESPONSE_MIN_MS+
+  const pending=pendingTradeRecipients(offer);
+  const humanOffer=botOffer&&packet.view.seats.some(seat=>seat.kind==='human'&&pending.includes(seat.id));
+  const responses=bots.filter(seat=>pending.includes(seat.id))
+    .map(seat=>({actor:seat.id,at:started+(humanOffer?HUMAN_TRADE_HEAD_START_MS:0)+BOT_RESPONSE_MIN_MS+
       Math.floor(Math.max(0,Math.min(1,random()))*(BOT_RESPONSE_MAX_MS-BOT_RESPONSE_MIN_MS))}))
     .sort((a,b)=>a.at-b.at);
-  trade={token,expires:botOffer?started+BOT_OFFER_MS:null,responses};
+  trade={token,expires:botOffer?started+(humanOffer?HUMAN_BOT_OFFER_MS:BOT_OFFER_MS):null,responses};
   tradeRetry=0;
   try{storage?.setItem(storeKey,JSON.stringify(trade));}catch{}
  }

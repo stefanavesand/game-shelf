@@ -42,7 +42,7 @@ for(const response of ['Accept','Decline','Timeout'])test(`an affordable bot off
   await page.reload();const dialog=page.locator('#trade-reply');await expect(dialog).toBeVisible();await expect(dialog).toContainText('1 Grain');await expect(dialog.getByRole('button',{name:'Accept',exact:true})).toBeEnabled();const offerId=await dialog.getAttribute('data-offer-id');
   for(let i=0;i<2;i++){await page.evaluate(()=>document.getElementById('refresh').click());await expect(page.locator('#connection')).toHaveText('Local · saved');await expect(dialog).toBeVisible();await expect(dialog).toHaveAttribute('data-offer-id',offerId);}
   if(response!=='Timeout')await dialog.getByRole('button',{name:response,exact:true}).click();
-  else await expect(dialog).not.toBeVisible({timeout:8000});await expect(dialog).not.toBeVisible();await expect(page.locator('#sheet')).not.toBeVisible();
+  else await expect(dialog).not.toBeVisible({timeout:22000});await expect(dialog).not.toBeVisible();await expect(page.locator('#sheet')).not.toBeVisible();
   await expect.poll(async()=>page.evaluate(async id=>{const {client}=await import('./session.js');return (await client.inspect()).packet.view.trades.find(t=>t.id===id)?.status;},offerId)).toBe(response==='Accept'?'accepted':response==='Decline'?'declined':'cancelled');
  }finally{await context.close();}
 });

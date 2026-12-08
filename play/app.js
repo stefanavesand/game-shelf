@@ -72,7 +72,17 @@ const overlays=createOverlays({sheet,reply,drawer:$('sidebar'),closeSheet});
 $('close-sheet').onclick=closeSheet;
 $('close-trade-reply').onclick=()=>reply.close();
 const modalChanged=()=>modalRevision!==null&&(modalRevision!==packet?.revision||modalRoom!==packet?.roomId||modalYou!==packet?.you);
-function staleModal(){if(modalChanged()){closeSheet();notice='The game changed while this panel was open. Please review your choice again.';render();return true;}return false;}
+function pendingDiscard(v=view()){
+ return v?.state.game.phase==='discard' && v.state.game.pendingDiscard.includes(v.you);
+}
+function refreshDiscardDialog(){
+ if(!sheet.open||!$('discard-form'))return;
+ if(modalRoom!==packet?.roomId||modalYou!==packet?.you||!pendingDiscard()){closeSheet();return;}
+ // Other players can discard while this panel is open. They cannot change our hand.
+ modalRevision=packet.revision;
+ updateDiscard();
+}
+function staleModal(){if($('discard-form')&&modalRoom===packet?.roomId&&modalYou===packet?.you&&pendingDiscard())return false;if(modalChanged()){closeSheet();notice='The game changed while this panel was open. Please review your choice again.';render();return true;}return false;}
 function setScreen(next){screen=next;history.replaceState(null,'',`${location.pathname}#${next==='table'?'game':next}${next==='join'&&uuid(invitedRoom())?'?room='+invitedRoom()+(invitationToken?'&invite='+encodeURIComponent(invitationToken):''):''}`);render();$('app').focus({preventScroll:true});}
 function money(bundle){return bundleLabel(bundle).replaceAll('lumber','wood');}
 function recovery(){
@@ -161,6 +171,7 @@ function render(){
   if(replaced&&focused&&$(focused))$(focused).focus({preventScroll:true});
   if($('sidebar').open)renderMenu();
   if(notice&&screen==='table'&&view())announce(notice);
+  refreshDiscardDialog();
   if(sheet.open&&sheet.dataset.trade==='live')refreshTradeDialog();
   if(sheet.open&&sheet.dataset.trade)updateTradeStatus();
   if(screen==='table'&&ready&&!busy&&!saved?.pending&&incoming()&&canSupplyOffer(view())&&!reply.open&&lastIncomingOffer!==`${view().id}:${view().you}:${view().offer.id}`)showReplyOffer(view().offer);
@@ -195,7 +206,13 @@ function sync(op,args={},options={}){
     if(!op)return activeSync;
     // Keep the exact selected command while a read finishes; never drop a click.
     busy=true;ready=false;render();
-    return activeSync.then(()=>{if(error||(!navigator.onLine&&!offlineAllowed()))return;return sync(op,args,options);});
+    return activeSync.then(()=>{if(error||(!navigator.onLine&&!offlineAllowed()))return;
+      if(args.action?.type==='DISCARD_RESOURCES'&&args.roomId===packet?.roomId&&pendingDiscard()&&
+         handCount(args.action.resources)===view().state.game.discardAmounts[view().you]&&
+         RESOURCES.every(r=>args.action.resources[r]<=ownPlayer(view()).resources[r])){
+        return sync(op,{...args,expectedRevision:packet.revision},options);
+      }
+      return sync(op,args,options);});
   }
   activeSync=runSync(op,args,options).finally(()=>{activeSync=null;});
   return activeSync;
@@ -228,7 +245,7 @@ async function runSync(op,args={},options={}){
   }catch(e){error=e instanceof PlayError?e:new PlayError('PROTOCOL_ERROR','The game could not be safely read. Your saved data has been kept.');ready=false;notice='';if(screen==='home'&&error.code==='SESSION_EXPIRED'){notice=error.message;error=null;ready=true;}}
   finally{try{saved=(await client.inspect()).state;if(screen==='home')knownGames=await client.games();}catch(e){error=e;ready=false;}busy=false;render();schedule();}
 }
-async function sendAction(action){if(blocked()||!view())return;const roomId=packet.roomId,before=new Set(ownPlayer(view()).developmentCards.map(c=>c.id));if(action.type==='TRADE_OFFER'){counterDraftOfferId=null;tradeStartRevision=packet.revision+1;}const keepTrade=action.type==='TRADE_OFFER'||action.type==='TRADE_CANCEL';if(keepTrade){sheet.dataset.trade='live';tradeEditing=false;tradeViewKey=String(packet.revision);}else closeSheet();await sync('command',{roomId,expectedRevision:packet.revision,action});
+async function sendAction(action){if(blocked()||!view())return;const roomId=packet.roomId,before=new Set(ownPlayer(view()).developmentCards.map(c=>c.id));if(action.type==='TRADE_OFFER'){counterDraftOfferId=null;tradeStartRevision=packet.revision+1;}const keepTrade=action.type==='TRADE_OFFER'||action.type==='TRADE_CANCEL';if(keepTrade){sheet.dataset.trade='live';tradeEditing=false;tradeViewKey=String(packet.revision);}else if(action.type!=='DISCARD_RESOURCES')closeSheet();await sync('command',{roomId,expectedRevision:packet.revision,action});
  if(action.type==='BUY_DEVELOPMENT_CARD'&&!error&&packet?.roomId===roomId){const card=ownPlayer(view()).developmentCards.find(c=>!before.has(c.id));if(card){announce(`You drew ${CARD_NAMES[card.type]}.`);openSheet('Your new development card',`<h3>${CARD_NAMES[card.type]}</h3><p>${card.type==='victoryPoint'?'This private point already counts toward your score.':'Saved in your hand. It becomes playable on a later turn.'}</p><div class="sheet-actions">${button('Done','close','primary')}</div>`);}}
 }
 function choose(candidates,titleText,intro=''){openSheet(titleText,`${intro}<p class="muted">Choose one of the options available to your hand and the bank.</p><form id="choice-form"><label for="move-choice">Your choice</label><select id="move-choice">${candidates.map((c,i)=>`<option value="${i}">${esc(actionLabel(c))}</option>`).join('')}</select><div class="sheet-actions"><button class="primary" type="submit">Confirm choice</button></div></form>`);modalAction=candidates;}

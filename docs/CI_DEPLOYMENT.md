@@ -50,6 +50,8 @@ identity, compatible games, and other players' server copies are preserved.
 If a download fails, its incomplete files cannot trigger cleanup.
 
 Bot trade responses in the foreground use independently sampled 2.5–4.75
-second delays per eligible bot. A bot offer expires after five seconds
-if it is still pending. Accepted offers and offers declined by every
-recipient resolve through the ordinary rules.
+second delays per eligible bot. Pending bot offers to humans expire after
+15 seconds. If bots also received the offer, their responses have an
+additional eight-second delay so humans have the first opportunity to
+respond. Pending bot-only offers expire after five seconds. The ordinary
+rules still resolve the first acceptance or a decline from every recipient.

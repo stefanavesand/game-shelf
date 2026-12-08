@@ -21,7 +21,7 @@ for(const [width,height] of [[390,664],[360,640],[844,390],[1024,768],[768,1024]
   await page.screenshot({path:`test-results/game-${width}x${height}.png`});
   const before=await page.locator('#board').boundingBox();await page.getByRole('button',{name:'Open menu',exact:true}).click();await expect(page.getByRole('dialog',{name:'Game Shelf',exact:true})).toBeVisible();expect(await fits(page,'#sidebar')).toEqual({visible:true,inside:true});expect(await page.locator('#board').boundingBox()).toEqual(before);
   await page.getByRole('button',{name:'Close menu',exact:true}).click();await page.getByRole('button',{name:'Trade',exact:true}).click();expect(await fits(page,'#sheet')).toEqual({visible:true,inside:true});await expect(page.locator('#trade-form button[type=submit]')).toBeVisible();
-  expect(await page.locator('#sheet').evaluate(el=>el.scrollHeight<=el.clientHeight+1)).toBe(true);
+  await expect.poll(()=>page.locator('#sheet').evaluate(el=>el.scrollHeight<=el.clientHeight+1)).toBe(true);
   const resources=new Set();for(let i=0;i<5;i++){for(const r of await page.locator('.trade-row[data-resource]:visible').evaluateAll(rows=>rows.map(r=>r.dataset.resource)))resources.add(r);const next=page.getByRole('button',{name:'Next resources',exact:true});if(!await next.count()||await next.isDisabled())break;const current=await page.locator('.resource-pages span').textContent();await next.click();await expect(page.locator('.resource-pages span')).not.toHaveText(current);}expect(resources.size).toBe(5);
   await page.screenshot({path:`test-results/layout-${width}x${height}.png`});
  }finally{await context.close();}
@@ -58,7 +58,13 @@ test('discard pages retain quantities and keep confirmation visible after rotati
  const {context,page,backend}=await start(browser,{width:844,height:390});try{
   for(const p of Object.values(backend.current)){p.revision++;p.view.revision=p.revision;Object.assign(p.view.state.game,{phase:'discard',pendingDiscard:['p1'],discardAmounts:{p1:5}});p.view.choices=p.you==='p1'?[{type:'DISCARD_RESOURCES'}]:[];}
   await page.locator('#refresh').evaluate(button=>button.click());await page.getByRole('button',{name:'Choose cards to discard',exact:true}).click();await page.getByRole('button',{name:'Add Brick to return',exact:true}).click();expect(await fits(page,'#discard-form button[type=submit]')).toEqual({visible:true,inside:true});
-  await page.setViewportSize({width:390,height:664});await expect(page.getByLabel('Brick to return',{exact:true})).toHaveText('1');expect(await fits(page,'#discard-form button[type=submit]')).toEqual({visible:true,inside:true});
+  for(const p of Object.values(backend.current)){p.revision++;p.view.revision=p.revision;}
+  await page.locator('#refresh').evaluate(button=>button.click());
+  await expect(page.getByLabel('Brick to return',{exact:true})).toHaveText('1');
+  await page.mouse.click(1,1);
+  await expect(page.locator('#discard-form')).toBeVisible();
+  await page.getByRole('button',{name:'Add Brick to return',exact:true}).click();
+  await page.setViewportSize({width:390,height:664});await expect(page.getByLabel('Brick to return',{exact:true})).toHaveText('2');expect(await fits(page,'#discard-form button[type=submit]')).toEqual({visible:true,inside:true});
  }finally{await context.close();}
 });
 

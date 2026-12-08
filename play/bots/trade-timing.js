@@ -1,6 +1,8 @@
 import {pendingTradeRecipients} from '../catan/rules/session.js';
 
 export const BOT_OFFER_MS = 5000;
+export const HUMAN_BOT_OFFER_MS = 15000;
+export const HUMAN_TRADE_HEAD_START_MS = 8000;
 export const BOT_RESPONSE_MIN_MS = 2500;
 export const BOT_RESPONSE_MAX_MS = 4750;
 

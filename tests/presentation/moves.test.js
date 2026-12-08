@@ -48,7 +48,7 @@ test('bots draw independent response times and offers expire after five seconds'
  let time=0,draws=0;const store=new Map(),storage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
  const seats=[{id:'one',kind:'bot'},{id:'two',kind:'bot'},{id:'three',kind:'bot'},{id:'human',kind:'human'}];
  const packet={ok:true,roomId:'trade',revision:1,botTradeCoordinator:true,botWorkPending:true,view:{seats,
-  offer:{id:'offer',from:'three',recipients:['one','two','human'],responses:{}},history:[]}};
+  offer:{id:'offer',from:'three',recipients:['one','two'],responses:{}},history:[]}};
  const pacer=createMovePacer({now:()=>time,random:()=>[1,0][draws++],storage});
  assert.equal(pacer.takeTrade(packet),null);
  time=2500;assert.deepEqual(pacer.takeTrade(packet),{tradeActor:'two',tradeOfferId:'offer'});
@@ -59,6 +59,24 @@ test('bots draw independent response times and offers expire after five seconds'
  packet.revision++;packet.view.offer.responses.one='declined';packet.botWorkPending=false;
  time=4999;assert.equal(resumed.takeTrade(packet),null);assert.equal(resumed.hasTradeWork(packet),true);
  time=5000;assert.deepEqual(resumed.takeTrade(packet),{expireOfferId:'offer'});
+ packet.view.offer=null;assert.equal(resumed.hasTradeWork(packet),false);
+});
+test('bot offers give human recipients a head start and persist the longer deadline',()=>{
+ let time=0,draws=0;const store=new Map(),storage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
+ const seats=[{id:'one',kind:'bot'},{id:'two',kind:'bot'},{id:'three',kind:'bot'},{id:'human',kind:'human'}];
+ const packet={ok:true,roomId:'trade',revision:1,botTradeCoordinator:true,botWorkPending:true,view:{seats,
+  offer:{id:'offer',from:'three',recipients:['one','two','human'],responses:{}},history:[]}};
+ const pacer=createMovePacer({now:()=>time,random:()=>[1,0][draws++],storage});
+ assert.equal(pacer.takeTrade(packet),null);
+ time=10499;assert.equal(pacer.takeTrade(packet),null);
+ time=10500;assert.deepEqual(pacer.takeTrade(packet),{tradeActor:'two',tradeOfferId:'offer'});
+ packet.revision++;packet.view.offer.responses.two='declined';
+ const resumed=createMovePacer({now:()=>time,random:()=>assert.fail('Offer timing should persist'),storage});
+ assert.equal(resumed.remaining(packet),2250);assert.equal(draws,2);
+ time=12750;assert.deepEqual(resumed.takeTrade(packet),{tradeActor:'one',tradeOfferId:'offer'});
+ packet.revision++;packet.view.offer.responses.one='declined';packet.botWorkPending=false;
+ time=14999;assert.equal(resumed.takeTrade(packet),null);assert.equal(resumed.hasTradeWork(packet),true);
+ time=15000;assert.deepEqual(resumed.takeTrade(packet),{expireOfferId:'offer'});
  packet.view.offer=null;assert.equal(resumed.hasTradeWork(packet),false);
 });
 test('only a sole mandatory legal theft is automatic',async()=>{

@@ -26,7 +26,8 @@ export function draw(root,view,choices,selected,disabled,onSelect){
   const frame=[], seams=new Map();
   for(const tile of view.state.board.tiles){const c=p(center(tile.coord)),[fill,art,name]=tiles[tile.terrain]||tiles.desert,group=n('g',{'aria-hidden':true,'data-motion-tile':hexDisplayKey(tile.coord),'data-motion-key':hexDisplayKey(tile.coord)});
     const points=Array.from({length:6},(_,i)=>({x:c.x+SIZE*Math.cos((i*60-30)*Math.PI/180),y:c.y+SIZE*Math.sin((i*60-30)*Math.PI/180)}));
-    frame.push(...points);
+    if(art)frame.push(...points);
+    else frame.push(c);
     for(const edge of getHexEdges(tile.coord)){
       const key=edgeKey(edge),land=art!==null;
       if(land||!seams.has(key))seams.set(key,{edge,land});
@@ -63,6 +64,10 @@ export function draw(root,view,choices,selected,disabled,onSelect){
   // fit inside this padding, so choosing a move never changes the framing.
   // SVG text bounds vary slightly with rasterization scale. Use fixed geometry
   // for the frame so a redraw cannot move the board or adjacent activity panel.
+  // Fit the land, ports and sea centers. Include any selectable edge and
+  // existing vessel beyond that frame so they remain reachable at overview.
+  for(const route of view.state.board.roads.filter(r=>r.type==='ship'))frame.push(...edgePoints(route.edge).map(p));
+  frame.push(...choices.map(choicePoint).filter(Boolean));
   const left=Math.min(...frame.map(p=>p.x)),right=Math.max(...frame.map(p=>p.x)),top=Math.min(...frame.map(p=>p.y)),bottom=Math.max(...frame.map(p=>p.y)),padding=7;
   root.setAttribute('viewBox',`${left-padding} ${top-padding} ${right-left+padding*2} ${bottom-top+padding*2}`);
   root.dispatchEvent(new Event('boardframing',{bubbles:true}));
