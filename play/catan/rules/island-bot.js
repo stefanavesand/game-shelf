@@ -1,3 +1,4 @@
+import {hardIslandDecision,ISLAND_HARD_MODEL} from './island-hard.js';
 import {botDecision as baseDecision,settlementValue} from './bot.js';
 import {validRoads,validSettlements} from './board.js';
 import {roadLength} from './scoring.js';
@@ -60,9 +61,10 @@ function productiveRoads(state, player, choices) {
     ).map(([choice])=>choice));
 }
 
-export function botDecision(view,level) {
+export function botDecision(view,level,hardModel) {
     const {state,you,choices}=view;
     if(!isIslandVoyage(state))return baseDecision(view,level);
+    if(level==='hard'&&hardModel===ISLAND_HARD_MODEL)return hardIslandDecision(view,()=>botDecision(view,'standard'));
     const own=state.players.players.find(p=>p.id===you);
     const sailingChoices=choices.filter(c=>sailing.has(c.type));
     const roads=state.game.phase==='main'?productiveRoads(state,own,choices):null;

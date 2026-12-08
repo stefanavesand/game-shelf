@@ -302,3 +302,27 @@ test('new Hard rooms use Road Plan and existing Hard rooms keep their strategic 
   assert.ok(packet.members.filter(member=>member.kind==='bot').every(member=>member.level==='hard'));
  }
 });
+
+test('Island Hard pins its planner in the lobby and the reopened host commits its decision',async t=>{
+ browserLocks(t);
+ const {createOnlineGameClient}=await import('../../play/relay/game-client.js');
+ const {createCatanModule}=await import('../../play/catan/module.js');
+ const {botDecision}=await import('../../play/catan/rules/index.js');
+ const {ISLAND_HARD_MODEL}=await import('../../play/catan/rules/island-hard.js');
+ const module=createCatanModule('island-hard-probe');
+ const server=fakeRelay({members:['alice']}),store=createMemoryStore();
+ const make=()=>createOnlineGameClient({planner:{decide:()=>assert.fail('Classic planner was called')},store,
+  transport:server.transport(),auth:{savedIdentity:()=>({user:{id:'alice'}}),identity:async()=>({user:{id:'alice'}})}});
+ const host=make();
+ const lobby=await host.execute('create',{name:'Alice',botLevel:'hard',scenario:'island-voyage'},{botBudget:0});
+ assert.equal(lobby.lobby.botLevel,'hard');
+ assert.equal((await store.load('alice','@index')).rooms[server.channelId].hardModel,ISLAND_HARD_MODEL);
+ let packet=await host.execute('start',{roomId:server.channelId},{botBudget:0});
+ while(packet.view.choices.length)packet=await host.execute('command',{roomId:server.channelId,expectedRevision:packet.revision,action:botDecision(packet.view,'standard')},{botBudget:0});
+ const saved=(await store.load('alice',server.channelId)).game.state,actor=module.botActor(saved);
+ const action=botDecision(module.view(saved,actor),'hard',ISLAND_HARD_MODEL);
+ const expected=module.apply(saved,'alice',{actor,action},{},{coordinatorId:'alice'});
+ const restored=await make().refresh({botBudget:1});
+ assert.equal(restored.revision,packet.revision+1);
+ assert.deepEqual((await store.load('alice',server.channelId)).game.state,expected);
+});

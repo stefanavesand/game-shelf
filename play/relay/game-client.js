@@ -1,4 +1,5 @@
-import {isIslandVoyage} from '../catan/rules/islands.js';
+import {ISLAND_HARD_MODEL} from '../catan/rules/island-hard.js';
+import {ISLAND_SCENARIO,isIslandVoyage} from '../catan/rules/islands.js';
 import {botDecision} from '../catan/rules/island-bot.js';
 import {decideRoadPlan} from '../bots/road-plan.js';
 import {ROAD_PLAN_MODEL} from '../bots/experimental/policy.js';
@@ -88,7 +89,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
    let result;
    if(!cancellation){
     const view=module.view(state,actor),memory=room.botMemory?.[actor]||null;
-    if(isIslandVoyage(view.state))result={action:botDecision(view,view.seats.find(seat=>seat.id===actor).level)};
+    if(isIslandVoyage(view.state))result={action:botDecision(view,view.seats.find(seat=>seat.id===actor).level,room.hardModel)};
     else if(room.hardModel===ROAD_PLAN_MODEL)result=await decideRoadPlan(planner,view,memory,room.roadTrials?.[actor],validate);
     else result=await planner.decide(view,memory,PLANNER_POLICY);
    }
@@ -118,7 +119,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
   async execute(op,args={},options={}){try{
    principal=(await auth.identity()).user.id;let index=await read(principal);
    if(op==='create'||op==='join'){
-    if(!index.intent){const scenario=op==='create'?makeScenario(args.scenario||'classic'):undefined;if(op==='create')module.validateLobby({playerCount:args.playerCount??3,level:args.botLevel||'standard',seed:1,scenario,friendlyRobber:args.friendlyRobber??true});index.intent={op,args,...(op==='create'&&args.botLevel==='hard'?{hardModel:ROAD_PLAN_MODEL}:{}),lobbyScenario:scenario||null,lobbySeed:op==='create'?newSeed():null,createdAt:Date.now(),stage:'profile',ids:{profile:id(),channel:id()}};await save(index);}index=await enter(index);return refresh(options);
+    if(!index.intent){const scenario=op==='create'?makeScenario(args.scenario||'classic'):undefined;if(op==='create')module.validateLobby({playerCount:args.playerCount??3,level:args.botLevel||'standard',seed:1,scenario,friendlyRobber:args.friendlyRobber??true});index.intent={op,args,...(op==='create'&&args.botLevel==='hard'?{hardModel:scenario?.id===ISLAND_SCENARIO?ISLAND_HARD_MODEL:ROAD_PLAN_MODEL}:{}),lobbyScenario:scenario||null,lobbySeed:op==='create'?newSeed():null,createdAt:Date.now(),stage:'profile',ids:{profile:id(),channel:id()}};await save(index);}index=await enter(index);return refresh(options);
    }
    if(!op)return refresh(options);if(args.roomId!==index.current)throw new PlayError('ROOM_SWITCH','The selected game changed.');const bound=await binding(index,true);if(!bound)throw new PlayError('PROTOCOL_ERROR','Choose a game.');
    if(op==='start'){const record=await start(index,bound.replica,bound.room);bound.room.lastPlayedAt=now();await save(index);return progress(index,bound.replica,bound.room,record,options);}

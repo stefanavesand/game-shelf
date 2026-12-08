@@ -12,6 +12,9 @@ The selected difficulty applies to every bot in a new game. Release 0.15.16
 puts Road Plan under Hard. Existing games, including older heuristic Hard and
 mixed Road Plan games, retain their original assignments.
 
+Island Voyage uses separate policies. Easy and Normal use the island heuristic,
+and Hard uses the island route planner. See the [Island Voyage evaluation](ISLAND_VOYAGE.md#hard-route-planner).
+
 ## Runtime
 
 - [Local Solo client](../play/local/client.js) commits each Hard bot's action, planner memory, and road-plan progress together. New games pin `experimental-road-plan-v1`. The [online host](../play/relay/game-client.js) uses the same policy and attaches any changed progress to the confirmed command's resulting state hash. Guests replay the host's commands through the existing relay.

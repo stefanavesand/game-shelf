@@ -4,7 +4,7 @@
 
 - **ISL-01** Verify sailing controls and a complete Solo and online session on physical iPad.
 - **ISL-02** Check turn-order effects with human play and a wider set of bot policies.
-- **ISL-03** Evaluate an Island Voyage Hard policy against the island heuristic before exposing it.
+- **ISL-03** Verified Island Hard against Normal across both seat counts. See the [held-out comparison](ISLAND_VOYAGE.md#hard-route-planner).
 
 ## Account simplification — 2026-11-06
 

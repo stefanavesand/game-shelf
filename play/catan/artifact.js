@@ -2,7 +2,7 @@
 export const CATAN_ARTIFACT = Object.freeze({
   "schemaVersion": 1,
   "rulesVersion": "2.1.0",
-  "releaseVersion": "0.16.1",
+  "releaseVersion": "0.16.2",
   "breaking": false,
   "compatibilityId": "58d518a1db77c58e3058a48191fab7ea1162578e895cff43899b121be2d9ed7c",
   "files": [
@@ -40,7 +40,11 @@ export const CATAN_ARTIFACT = Object.freeze({
     },
     {
       "path": "play/catan/rules/island-bot.js",
-      "sha256": "c264bb235ebca793979b264977921aa61b1499a52d7c47cb714a251b3eff416b"
+      "sha256": "49218e42377e0abe0ef1e6c15136e59e7835ded7f12936739eb3a620eff2e0c9"
+    },
+    {
+      "path": "play/catan/rules/island-hard.js",
+      "sha256": "8abcdfa0626dbd24ada27e8b78f9759972f460d102dfc51f2d7253b8728fd3b5"
     },
     {
       "path": "play/catan/rules/islands.js",
@@ -83,5 +87,5 @@ export const CATAN_ARTIFACT = Object.freeze({
       "sha256": "747f9076c7a79b7e067643fb0f644de3261991cf70313284a8085f26cbc4a345"
     }
   ],
-  "digest": "8a11ca0456c8cb9cf737525ca95dafd6c309925a237caf7413b1044b46bd6b6a"
+  "digest": "0da81701d5725fd0e003a76ec5ed098314f781fe73698da0e783bc2faa1d0f55"
 });

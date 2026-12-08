@@ -45,6 +45,46 @@ reachable, or claim Longest Route. It uses the same
 authorized view as a human. Hard's trained Road Plan remains available for
 Classic and Random Island.
 
+### Hard route planner
+
+New Island Voyage games can select Hard in Solo or online. The host or Solo
+save pins `island-planner-v1` at creation. The planner uses authorized seat
+views, plans up to three route placements to a settlement, and compares
+the expected production, points, and resource gaps with other builds. It
+models pirate-blocked sea edges, discounts contested routes, and reuses a
+movable ship when it can reach the same next edge. The planner can save
+toward its target, use the bank to close a resource gap, or claim Longest
+Route when it is within reach. Setup looks ahead to the second settlement.
+Hard uses the island heuristic for ordinary robber and trade replies.
+
+The comparison assigns one Hard bot against Normal and rotates Hard through
+every turn-order position for each seed. A Normal-only control uses the same
+initial config. All 300 matches and 84 controls finished on the fixed map
+with Friendly robber enabled. The intervals resample complete seeds 10,000
+times because rotations of one seed are related.
+
+| Seats | Hard wins | Normal control benchmark | Hard gain with 95% interval | Hard and Normal wins by turn-order position |
+|---|---:|---:|---:|---|
+| 3 | 74/108 (68.5%) | 36/108 (33.3%) | +35.2 points (+27.8 to +42.6) | Hard 28, 27, 19. Normal 24, 9, 3. |
+| 4 | 78/192 (40.6%) | 48/192 (25.0%) | +15.6 points (+8.3 to +23.4) | Hard 21, 20, 18, 19. Normal 20, 26, 1, 1. |
+
+The Normal control contributes one win across the rotated seats for each
+seed. Hard improved in the last position in both formats. The second seat
+in four-player games won fewer than that seat did in the Normal control.
+The benchmark measures play against Normal bots on one map.
+
+```sh
+node scripts/benchmark-island-hard.mjs 36 1100000 3
+node scripts/benchmark-island-hard.mjs 48 1200000 4
+```
+
+Append a new JSONL output path to save reproducible synthetic games. Records
+identify the scenarios, seeds, policy, source digest, and accepted commands.
+The local release samples are under `training/catan/runs/island-hard-v1/`.
+The replay logs are kept out of Git and the app package.
+
+### Initial scenario baseline
+
 Reproduce the initial full-game checks:
 
 ```sh
@@ -62,4 +102,4 @@ players before substantially expanding the scenario catalog.
 Engine tests cover deterministic replay, scoring, inventory, pirate theft,
 ship movement and online replication. The PWA browser test covers map zoom,
 coastal setup and offline ship restore. Physical iPad play, broader balance
-testing and a trained island policy remain open.
+testing and neural training for Island Voyage remain open.

@@ -7,17 +7,18 @@ test('scenario choice preserves game configuration and Random Island resumes off
  }finally{await context.close();}
 });
 
-test('Island Voyage offers Easy and Normal, places a starting ship and survives an offline reload',async({browser})=>{
+test('Island Voyage offers Hard, places a starting ship and survives an offline reload',async({browser})=>{
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
  try{
   const page=await context.newPage();
   await page.goto('/game-shelf/play/#home');
   await page.getByRole('button',{name:'New game',exact:true}).click();
   await page.getByLabel('Scenario',{exact:true}).selectOption('island-voyage');
-  await expect(page.getByRole('option',{name:'Hard',exact:true})).toHaveCount(0);
+  await page.getByLabel('Bot level',{exact:true}).selectOption('hard');
   await page.getByLabel('Play mode').selectOption('solo');
   await page.getByRole('button',{name:'Start solo game',exact:true}).click();
   const board=page.locator('#board'),zoom=page.getByRole('button',{name:'Zoom board'});
+  await expect(page.getByRole('button',{name:/Hard score breakdown/})).toHaveCount(2);
   await expect(board).toBeVisible();
   const seams=await board.locator('[data-board-seam]').evaluateAll(lines=>lines.map(line=>line.dataset.boardSeam));
   expect(seams.length).toBeGreaterThan(100);

@@ -64,3 +64,20 @@ test('difficulties use the shipped bot policies and persist robber options',asyn
  }
  const {profile:standard}=await import('../../play/bots/profile.js'),{readFile}=await import('node:fs/promises');assert.deepEqual(standard,JSON.parse(await readFile(new URL('../../experiments/bots/strategy-on.json',import.meta.url))));
 });
+
+test('Island Hard resumes its pinned route planner without loading Classic Road Plan',async()=>{
+ const {ISLAND_HARD_MODEL}=await import('../../play/catan/rules/island-hard.js');
+ const {createCatanModule}=await import('../../play/catan/module.js');
+ const module=createCatanModule('island-hard-probe');
+ const f=fixture({planner:{decide:()=>assert.fail('Classic planner is not used for Island Hard')}});
+ const client=f.client();
+ let packet=await client.execute('create',{name:'Human',botLevel:'hard',scenario:'island-voyage'},{botBudget:0});
+ while(packet.view.choices.length)packet=await humanStep(client,packet);
+ const saved=f.data.games[packet.roomId],actor=module.botActor(saved.state);
+ assert.equal(saved.hardModel,ISLAND_HARD_MODEL);
+ const action=botDecision(module.view(saved.state,actor),'hard',ISLAND_HARD_MODEL);
+ const expected=module.apply(saved.state,'p1',{actor,action},{},{coordinatorId:'p1'});
+ const restored=await f.client().resume(packet.roomId,{botBudget:1});
+ assert.equal(restored.revision,packet.revision+1);
+ assert.deepEqual(f.data.games[packet.roomId].state,expected);
+});
