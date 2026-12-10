@@ -8,6 +8,18 @@ were checked against the [CATAN Seafarers rules and scenarios](https://www.catan
 and [FAQ](https://www.catan.com/faq/seafarers). The scenario uses a custom
 map, scoring target and overseas bonus.
 
+## Random layouts
+
+Choose **Island Voyage · Random** for shuffled terrain and number tokens on
+the main island and across the outlying islands, plus shuffled port types.
+The archipelago, legal sea edges, and each land group's inventory stay fixed.
+Red number tokens are kept apart. The generated recipe is saved with the
+game, so everyone in the room sees the same map and reopening preserves it.
+Choose **Island Voyage** for the original fixed layout.
+
+New Game remembers the last scenario, robber rule, seat count, play mode,
+and bot difficulty for the current account on this device.
+
 ## Rules and persistence
 
 - Ships cost one lumber and one wool. A coastal setup settlement can start with

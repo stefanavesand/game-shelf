@@ -156,3 +156,31 @@ test('Island Voyage bots keep their cards when a paid road cannot expand or clai
  assert.ok(view.choices.some(c=>c.type==='BUILD_ROAD'));
  assert.notEqual(botDecision(view,'standard').type,'BUILD_ROAD');
 });
+
+test('random Island Voyage preserves the archipelago and replicates its generated recipe',async()=>{
+ const id='island-voyage-random',fixed=scenarioTiles({id:'island-voyage',version:1}),layouts=new Set();
+ const create=seed=>generateScenario(id,createEntropy({rngState:seed,idCounter:0},'voyage-layout',0).randomInt);
+ for(let seed=1;seed<=32;seed++){
+  const recipe=create(seed),tiles=scenarioTiles(recipe);
+  assert.deepEqual(tiles.map(t=>t.coord),fixed.map(t=>t.coord));
+  assert.deepEqual(tiles.filter(t=>t.terrain==='water'),fixed.filter(t=>t.terrain==='water'));
+  layouts.add(hash(recipe));
+ }
+ assert.equal(layouts.size,32);
+ const recipe=create(13);
+ assert.deepEqual(recipe,create(13));
+ const altered=structuredClone(recipe);
+ [altered.numbers[0],altered.numbers[19]]=[altered.numbers[19],altered.numbers[0]];
+ if(hash(recipe)!==hash(altered))assert.throws(()=>validateScenario(altered));
+ const config=catanConfig([{id:'alice',name:'A'},{id:'bob',name:'B'}],{seed:37,scenario:recipe});
+ const server=fakeRelay(),store=createMemoryStore(),locks=createLocks();
+ const client=principalId=>createRelayClient({principalId,...server,creatorId:'alice',module,store,locks,transport:server.transport()});
+ const a=client('alice');
+ await a.configure({seed:37,level:'standard',playerCount:3,scenario:recipe});
+ await a.begin(config);
+ const host=await a.sync(),guest=await client('bob').sync();
+ assert.deepEqual(guest.lobby.scenario,recipe);
+ assert.equal(guest.game.hash,host.game.hash);
+ assert.equal(guest.game.state.snapshot.state.game.settings.victoryPoints,12);
+ assert.ok(guest.game.state.snapshot.state.players.players.every(p=>p.shipsRemaining===15));
+});

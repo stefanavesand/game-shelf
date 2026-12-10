@@ -3,7 +3,9 @@ import {edgeKey, getEdgeVertices, getHexEdges, getHexVertices, vertexKey} from '
 import {generateBeginnerBoard} from './model.js';
 
 export const ISLAND_SCENARIO = 'island-voyage';
-export const isIslandVoyage = state => state.game.settings?.scenario?.id === ISLAND_SCENARIO;
+export const RANDOM_ISLAND_SCENARIO = 'island-voyage-random';
+export const isIslandScenario = id => id === ISLAND_SCENARIO || id === RANDOM_ISLAND_SCENARIO;
+export const isIslandVoyage = state => isIslandScenario(state.game.settings?.scenario?.id);
 const outerLand = [
     [-4, 1, 'forest', 5], [-4, 2, 'fields', 9],
     [4, -2, 'hills', 10], [4, -1, 'pasture', 4],

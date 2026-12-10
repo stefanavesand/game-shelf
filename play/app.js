@@ -1,5 +1,6 @@
+import {SCENARIOS} from './catan/rules/scenarios.js';
 import {createBoardNavigation} from './presentation/board-navigation.js';
-import {ISLAND_SCENARIO,isIslandVoyage} from './catan/rules/islands.js';
+import {isIslandScenario,isIslandVoyage} from './catan/rules/islands.js';
 import {edgeKey} from './catan/rules/geometry.js';
 import {relayPerformanceSnapshot,resetRelayPerformance} from './relay/transport.js';
 import {createGameAudio} from './presentation/audio.js';
@@ -8,7 +9,7 @@ import {PLANNER_POLICY} from './bots/contract.js';
 import {botModelLabel} from './bots/experimental/policy.js';
 import {recentGames} from './presentation/recent-games.js';
 import {createCountPresentation} from './presentation/counts.js';
-import {scenarioPicker} from './presentation/scenarios.js';
+import {scenarioPicker,scenarioPreview} from './presentation/scenarios.js';
 import {automaticSteal} from './presentation/forced-action.js';
 import {resourceHand,developmentCards,showHelp,showScores,refreshScores} from './presentation/panels.js';
 import {trackViewport} from './presentation/viewport.js';
@@ -51,7 +52,35 @@ let tradeMode='players',bankGive=null,bankReceive=null,bankRevision=null,bankRat
 let incompatibleTarget=null,incompatibleRows=[],incompatibleBusy=false;
 const incompatibleShown=new Set();
 let activeSync=null,renderedHTML=null,renderedBoard=null,renderedMenu=null;
-let tradeDraft=null,opener=null,formDraft={room:null,level:'standard',friendlyRobber:true,scenario:'classic',gameMode:'friends',playerCount:3};
+const entryOptions={
+ scenario:SCENARIOS.map(s=>s.id), level:['standard','easy','hard'],
+ gameMode:['friends','solo'], playerCount:[3,4], friendlyRobber:[true,false],
+};
+const entryFields={scenario:'scenario',level:'bot-level',gameMode:'game-mode',playerCount:'player-count',friendlyRobber:'friendly-robber'};
+let tradeDraft=null,opener=null,formDraft={room:null};
+function preferencesKey(){return 'game-shelf-new-game-v1:'+googleAuth.profile()?.id;}
+function loadEntryOptions(){
+ let stored;
+ try{stored=JSON.parse(localStorage.getItem(preferencesKey()));}catch{}
+ for(const [key,allowed] of Object.entries(entryOptions)){
+  formDraft[key]=allowed.includes(stored?.[key])?stored[key]:allowed[0];
+ }
+}
+function refreshCreateForm(){
+ if(screen!=='create'||!$('scenario'))return;
+ for(const [key,id] of Object.entries(entryFields)){
+  const input=$(id),value=key==='friendlyRobber'?(formDraft[key]?'friendly':'normal'):String(formDraft[key]);
+  if(input.value!==value)input.value=value;
+ }
+ const preview=$('entry-form').querySelector('.scenario-preview'),scenario=formDraft.scenario;
+ if(preview.dataset.scenario!==scenario){preview.dataset.scenario=scenario;preview.innerHTML=scenarioPreview(scenario);}
+ const offline=formDraft.gameMode==='solo';
+ $('entry-mode-hint').textContent=offline?'Play offline against bots. Saved on this device.':'Choose the game size, invite friends, then start. Bots fill any empty seats.';
+ $('entry-robber-hint').textContent='Friendly robber protects opponents with 2 or fewer visible victory points from '+(isIslandScenario(scenario)?'robber and pirate':'robber')+' placement.';
+ const submit=$('entry-form').querySelector('button[type="submit"]');
+ submit.textContent=offline?'Start solo game':'Create game';
+ submit.disabled=blocked()||(!navigator.onLine&&!offline);
+}
 function announce(s){$('announcement').textContent=s;}
 const view=()=>packet?.view;
 const solo=()=>client.isLocal()||(packet?.status!=='waiting'&&packet?.members?.filter(s=>s.kind==='human').length===1&&packet?.members?.filter(s=>s.kind==='bot').length>=2);
@@ -152,13 +181,14 @@ function render(){
     games=recentGames(games,saved?.roomId);
     html=`${recovery()}<section class="home-screen"><p class="eyebrow">Game Shelf</p><h1>Catan</h1><p class="muted">Continue a saved game or start a new one.</p><div class="home-actions">${button('New game','create','primary',blocked())}${button('Join a game','join','',blocked())}</div><section class="saved-games" aria-label="Saved games"><h2>Your games</h2>${games.length?games.map(g=>`<article class="saved-game"><div><h3 title="${esc(g.players.join(' · ')||'Saved game')}">${esc(g.players.join(' · ')||'Saved game')}</h3><p>${g.mode?`${g.mode==='solo'?'Solo':g.mode==='solo-relay'?'Solo via backend':'Online'} · ${g.playerCount||3} players`:'Open to check players and bot level'}${g.scenario?' · '+esc(g.scenario):''}${g.botLevel?' · '+(g.botLevel==='easy'?'Easy':g.botLevel==='hard'?'Hard':g.botLevel==='experimental'?botModelLabel(g.experimentalBot)||'Experimental':g.botLevel==='mixed'?'Standard + '+(botModelLabel(g.experimentalBot)||'Experimental'):'Normal'):''} · ${g.status==='waiting'?'Waiting in lobby':g.status==='ended'?'Finished':'In progress'}</p></div><div class="saved-game-actions">${button(g.status==='ended'?'View result':'Resume game',`resume-game:${g.roomId}`,'',blocked())}<button type="button" class="quiet saved-game-remove" data-action="abandon-game:${esc(g.roomId)}" aria-label="Abandon game" title="Abandon game" ${busy||saved?.pending?'disabled':''}>×</button></div></article>`).join(''):'<p class="muted">No saved games yet. Choose New game to get started.</p>'}<p class="safe-hint">Games opened in this browser appear here. Keep its data to retain your player identity. Solo offline games work without internet. Online modes require internet.</p></section>${accountPanel()}</section>`;
   }
-  else if(['create','join'].includes(screen))html=`${recovery()}<section class="form-card">${button('← Back','home','back-link')}<p class="eyebrow">Catan</p><h1>${screen==='create'?'New game':'Join a game'}</h1><p class="muted">${screen==='create'?(formDraft.gameMode==='solo'?'Play offline against bots. Saved on this device.':'Choose the game size, invite friends, then start. Bots fill any empty seats.'):'Join the lobby before the host starts the game.'}</p><form id="entry-form"><div class="form-fields">${screen==='create'?`${scenarioPicker(formDraft.scenario)}<label for="friendly-robber">Robber rule</label><select id="friendly-robber"><option value="friendly" ${formDraft.friendlyRobber?'selected':''}>Friendly robber</option><option value="normal" ${!formDraft.friendlyRobber?'selected':''}>Normal robber</option></select><p class="muted">Friendly robber protects opponents with 2 or fewer visible victory points from ${formDraft.scenario===ISLAND_SCENARIO?'robber and pirate':'robber'} placement.</p><label for="player-count">Game size</label><select id="player-count"><option value="3" ${formDraft.playerCount===3?'selected':''}>3 players</option><option value="4" ${formDraft.playerCount===4?'selected':''}>4 players</option></select><label for="game-mode">Play mode</label><select id="game-mode"><option value="friends" ${formDraft.gameMode==='friends'?'selected':''}>Online · invite friends</option><option value="solo" ${formDraft.gameMode==='solo'?'selected':''}>Solo offline · play against bots</option></select><label for="bot-level">Bot level</label><select id="bot-level"><option value="easy" ${formDraft.level==='easy'?'selected':''}>Easy</option><option value="standard" ${formDraft.level==='standard'?'selected':''}>Normal</option><option value="hard" ${formDraft.level==='hard'?'selected':''}>Hard</option></select>`:`<label for="room-id">Room ID</label><input id="room-id" value="${esc(formDraft.room??invitedRoom()??'')}" autocomplete="off"><label for="invite-token">Invitation link or token</label><input id="invite-token" value="${esc(invitationToken||'')}" required autocomplete="off">`}</div><button class="primary" type="submit" ${blocked()||(!navigator.onLine&&(screen==='join'||formDraft.gameMode!=='solo'))?'disabled':''}>${screen==='create'?(formDraft.gameMode==='solo'?'Start solo game':'Create game'):'Join game'}</button></form><p class="safe-hint">${saved?.persistent===false&&client.isLocal()?'Persistent storage was not granted. Your browser may remove local saves.':'Local games stay on this device. Clearing browser data removes saves and identity.'}</p></section>`;
+  else if(['create','join'].includes(screen))html=`${recovery()}<section class="form-card">${button('← Back','home','back-link')}<p class="eyebrow">Catan</p><h1>${screen==='create'?'New game':'Join a game'}</h1>${screen==='create'?'<p class="muted" id="entry-mode-hint"></p>':'<p class="muted">Join the lobby before the host starts the game.</p>'}<form id="entry-form"><div class="form-fields">${screen==='create'?`${scenarioPicker()}<label for="friendly-robber">Robber rule</label><select id="friendly-robber"><option value="friendly">Friendly robber</option><option value="normal">Normal robber</option></select><p class="muted" id="entry-robber-hint"></p><label for="player-count">Game size</label><select id="player-count"><option value="3">3 players</option><option value="4">4 players</option></select><label for="game-mode">Play mode</label><select id="game-mode"><option value="friends">Online · invite friends</option><option value="solo">Solo offline · play against bots</option></select><label for="bot-level">Bot level</label><select id="bot-level"><option value="easy">Easy</option><option value="standard">Normal</option><option value="hard">Hard</option></select>`:`<label for="room-id">Room ID</label><input id="room-id" value="${esc(formDraft.room??invitedRoom()??'')}" autocomplete="off"><label for="invite-token">Invitation link or token</label><input id="invite-token" value="${esc(invitationToken||'')}" required autocomplete="off">`}</div><button class="primary" type="submit" ${screen==='join'&&(blocked()||!navigator.onLine)?'disabled':''}>${screen==='join'?'Join game':'Create game'}</button></form><p class="safe-hint">${saved?.persistent===false&&client.isLocal()?'Persistent storage was not granted. Your browser may remove local saves.':'Local games stay on this device. Clearing browser data removes saves and identity.'}</p></section>`;
   else if(packet?.status==='waiting'&&packet.lobby)html=recovery()+renderLobby();
   else if(packet?.status==='waiting')html=`${recovery()}<section class="form-card"><p class="eyebrow">Your game is ready</p><h1>One seat for a friend.</h1><p class="muted">Share the invitation. Your friend joins from their own browser or installed app.</p>${packet.lobby?.scenario?`<p class="muted">Scenario: ${esc(packet.lobby.scenario)}</p>`:''}<p class="muted">Robber: ${packet.lobby?.friendlyRobber?'Friendly':'Normal'}</p><div class="lobby-seats">${packet.members.map(m=>`<div class="lobby-seat"><span class="avatar ${m.kind==='bot'?'bot':''}">${m.kind==='bot'?'B':'Y'}</span><div><strong>${esc(m.name)}${m.kind==='bot'?` · Bot (${m.level})`:' · You'}</strong><p class="muted">Ready to play</p></div></div>`).join('')}<div class="lobby-seat"><span class="avatar alex">?</span><div><strong>Your friend</strong><p class="muted">Waiting for the invitation</p></div></div></div><div class="lobby-buttons">${button('Share invitation','share','primary',busy)}${button('Check the game','refresh','quiet',busy)}</div><p class="lobby-status">The board opens when your friend joins. You keep your own separate seats.</p></section>`;
   else if(view())html=drawTable();else html=`${recovery()}<section class="empty-state"><h1>Checking your game.</h1><p class="muted">Your saved room and player identity are being restored.</p>${button('Return to start','home','quiet',busy)}</section>`;
   if(notice&&!(screen==='table'&&view()))html=`<div class="notice-bar ${error?'error':''}" role="${tradeFeedback.some(e=>e.message===notice)?'note':'status'}">${esc(notice)}</div>`+html;
   const replaced=html!==renderedHTML;
   if(replaced){$('app').innerHTML=html;renderedHTML=html;renderedBoard=null;}
+  refreshCreateForm();
   const boardKey=$('board')?JSON.stringify([view().state.board,view().state.players.players.map(p=>[p.id,p.color]),view().you,spatial,selection,blocked()]):null;
   if($('board')&&boardKey!==renderedBoard){draw($('board'),view(),spatial,selection,blocked(),index=>{if(!blocked()){selection=index;selectionRevision=packet.revision;render();announce('Location selected. Confirm to commit it.');}});if(isIslandVoyage(view().state)){
     boardNavigation.attach($('board'),view().id);
@@ -168,7 +198,7 @@ function render(){
   activityScroll.restore(feedPosition);audio.observe(packet,{active:screen==='table'&&!!googleAuth.profile()});
   if(sheet.open&&view()&&$('sheet-body').querySelector('.score-detail'))refreshScores(view());
   const completion=motion.present(packet,{enabled:screen==='table'&&!!googleAuth.profile()&&!document.hidden});if(completion)counts.completeOn(packet,completion);
-  if(replaced&&focused&&$(focused))$(focused).focus({preventScroll:true});
+  if(replaced&&focused&&$(focused)&&!Object.values(entryFields).includes(focused))$(focused).focus({preventScroll:true});
   if($('sidebar').open)renderMenu();
   if(notice&&screen==='table'&&view())announce(notice);
   refreshDiscardDialog();
@@ -357,7 +387,7 @@ function cardPanel(index){
  openSheet(CARD_NAMES[card.type],text+`<div class="sheet-actions">${button('Not now','close','quiet')}${button(`Play ${CARD_NAMES[card.type]}`,'modal-confirm','primary',blocked())}</div>`);modalAction=choices[0];
 }
 function connectionTimingPanel(){const rows=relayPerformanceSnapshot();openSheet('Connection timing',`<p class="muted">Up to 120 recent HTTP requests since page load or the last reset. Times include network and server work, excluding animation and local bot thinking. A single human tests the relay, not a second client’s synchronization.</p>${rows.map(r=>`<article class="connection-sample"><strong>${esc(r.op)}</strong><p>${r.count} requests · ${r.failures} failed · median ${r.medianMs} ms · p95 ${r.p95Ms} ms</p></article>`).join('')||'<p>No requests measured yet.</p>'}<div class="sheet-actions">${button('Refresh measurements','connection-timing','quiet')}${button('Reset measurements','connection-timing-reset','quiet')}${button('Close','close','primary')}</div>`);itemPages($('sheet-body'),'.connection-sample',{label:'Operation page',perPage:()=>innerHeight<500?1:3});}
-function helpPanel(){showHelp(openSheet,view()?isIslandVoyage(view().state):formDraft.scenario===ISLAND_SCENARIO);}
+function helpPanel(){showHelp(openSheet,view()?isIslandVoyage(view().state):isIslandScenario(formDraft.scenario));}
 function scorePanel(playerId){showScores(view(),openSheet,playerId);}
 
 async function statisticsPanel(tab='game'){
@@ -456,7 +486,7 @@ async function dispatch(action,el){
   if(action.startsWith('confirm-abandon:')){if(activeSync)await activeSync;if(busy||saved?.pending)return;busy=true;render();try{if(!await client.abandon(action.slice(16)))throw new PlayError('GAME_BUSY','A move is being saved in another window. Try again.');closeSheet();const existing=await client.inspect();saved=existing.state;packet=existing.packet;knownGames=await client.games();error=null;ready=true;notice='Game abandoned on this device.';setScreen('home');}catch(e){error=e;ready=false;}finally{busy=false;render();}return;}
   if(action==='home'){overlays.closeDrawer();if(saved?.pending){notice='Your original move still needs to be resolved.';render();return;}closeSheet();knownGames=await client.games();setScreen('home');return;}
   if(action==='resume'){closeSheet();setScreen('table');await sync();return;}
-  if(action==='create'||action==='solo'||action==='join'){if(action!=='join'){formDraft.gameMode=action==='solo'?'solo':'friends';}begin(action==='solo'?'create':action);return;}
+  if(action==='create'||action==='solo'||action==='join'){if(action!=='join'){loadEntryOptions();if(action==='solo')formDraft.gameMode='solo';}begin(action==='solo'?'create':action);return;}
   if(action==='room'){openSheet('Your game',`<p class="muted">${esc(packet?.members?.map(m=>m.name).join(', ')||'Your room')}</p><p class="muted">Robber: ${view()?.state.game.settings.friendlyRobber?'Friendly':'Normal'}</p><div class="scenario-list">${solo()?`<p class="muted">${packet.relaySolo?'Solo via backend':'Solo'} · you and ${packet.members.filter(m=>m.kind==='bot').length} bots. No invitation is needed.</p>${isIslandVoyage(view().state)?'<p class="muted">Island bots plan routes and overseas settlements.</p>':packet.botPolicy?'<p class="muted">Strategic bot · shared build and trade plans.</p>':''}`:button('Invitation details','share')}${button('Check the game','refresh')}${button('Return to start','home')}</div><p class="safe-hint">Keep this browser or installation to retain your player identity. ${client.isLocal()?'This game is saved locally and works offline.':'Internet play pauses without a connection.'}</p>`);return;}
   if(action==='share'){showInvitation();return;}
   if(action==='copy'){try{await navigator.clipboard.writeText($('invite-link').value);$('copy-result').textContent='Invitation copied.';}catch{$('invite-link').select();$('copy-result').textContent='Select and copy the invitation manually.';}return;}
@@ -498,7 +528,16 @@ document.addEventListener('submit',e=>{
   if(form.id==='discard-form'){const resources=Object.fromEntries(RESOURCES.map(r=>[r,Number(data.get(r))]));if(handCount(resources)!==view().state.game.discardAmounts[view().you]||RESOURCES.some(r=>!Number.isSafeInteger(resources[r])||resources[r]<0||resources[r]>me.resources[r])){$('form-error').textContent='Select exactly the required number of cards from your hand.';return;}sendAction({type:'DISCARD_RESOURCES',resources});return;}
   if(form.id==='trade-form'){submitTrade();return;}
 });
-document.addEventListener('input',e=>{if(e.target.id==='room-id')formDraft.room=e.target.value;if(e.target.id==='scenario'){formDraft.scenario=e.target.value;render();}if(e.target.id==='friendly-robber')formDraft.friendlyRobber=e.target.value==='friendly';if(e.target.id==='player-count')formDraft.playerCount=Number(e.target.value);if(e.target.id==='bot-level')formDraft.level=e.target.value;if(e.target.id==='game-mode'){formDraft.gameMode=e.target.value;render();}if(e.target.closest('#discard-form'))$('discard-total').textContent=`${handCount(Object.fromEntries(RESOURCES.map(r=>[r,Number($(`discard-${r}`).value)])))} selected`;});
+document.addEventListener('input',e=>{if(e.target.id==='room-id')formDraft.room=e.target.value;if(e.target.closest('#discard-form'))$('discard-total').textContent=`${handCount(Object.fromEntries(RESOURCES.map(r=>[r,Number($(`discard-${r}`).value)])))} selected`;});
+document.addEventListener('change',e=>{
+ if(screen!=='create')return;
+ const key=Object.keys(entryFields).find(k=>entryFields[k]===e.target.id);
+ if(!key)return;
+ const value=e.target.value;
+ formDraft[key]=key==='playerCount'?Number(value):key==='friendlyRobber'?value==='friendly':value;
+ try{localStorage.setItem(preferencesKey(),JSON.stringify(Object.fromEntries(Object.keys(entryFields).map(k=>[k,formDraft[k]]))));}catch{}
+ refreshCreateForm();
+});
 $('help').onclick=()=>helpPanel();$('refresh').onclick=()=>{if(googleAuth.profile())sync();};$('room').onclick=()=>showMenu();
 window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#join')){invitationToken=new URLSearchParams(location.hash.split('?')[1]||'').get('invite')||invitationToken;formDraft.room=invitedRoom();if(saved?.pending){notice='Resolve your current move before joining another game.';render();}else setScreen('join');}else if(location.hash==='#home')dispatch('home');});
 window.addEventListener('offline',()=>{clearTimeout(timer);if(offlineAllowed()){error=null;render();schedule();return;}ready=false;error=new PlayError('NETWORK_UNAVAILABLE','Internet play is paused. Your data is still here.',{retryable:true});render();});

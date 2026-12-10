@@ -1,5 +1,5 @@
 // Origin: stefanavesand/OpenCatan game/session/catan.ts; see docs/provenance/CATAN_SOURCE.json.
-import {ISLAND_SCENARIO,isIslandVoyage,validShips,shipMoves} from './islands.js';
+import {isIslandScenario,isIslandVoyage,validShips,shipMoves} from './islands.js';
 import { createPlayer } from './model.js';
 import {scenarioTiles,validateScenario} from './scenarios.js';
 import { validCoordinate, validSetupRoads, validSetupSettlements } from './setup.js';
@@ -21,7 +21,7 @@ export function newCatan(id, seats, context, scenario, friendlyRobber=false) {
     if (typeof id !== 'string' || !id.length || ![3, 4].includes(seats.length) || new Set(seats.map(s => s.id)).size !== seats.length)
         reject('Choose three or four distinct seats.');
     validateScenario(scenario);
-    const voyage = scenario?.id === ISLAND_SCENARIO;
+    const voyage = isIslandScenario(scenario?.id);
     const players = seats.map((s, i) => {
         if (!s.id || typeof s.name !== 'string' || s.name.length > 30 || !['human', 'bot'].includes(s.kind) || !['easy', 'standard', 'hard'].includes(s.level))
             reject('Invalid player configuration.');

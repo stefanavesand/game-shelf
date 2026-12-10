@@ -87,3 +87,37 @@ test('Island Voyage offers Hard, places a starting ship and survives an offline 
   }
  }finally{await context.close();}
 });
+
+test('new game dropdowns keep their DOM identity and remember settings across reload',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true,isMobile:true});
+ try{
+  const page=await context.newPage();
+  const options={'Scenario':'island-voyage-random','Robber rule':'normal','Game size':'4','Play mode':'solo','Bot level':'hard'};
+  async function open(){await page.goto('/game-shelf/play/#home');await page.getByRole('button',{name:'New game',exact:true}).click();}
+  await open();
+  for(const [label,value] of Object.entries(options)){
+   const select=page.getByLabel(label,{exact:true}),node=await select.elementHandle();
+   await select.focus();
+   await select.selectOption(value);
+   expect(await node.evaluate(el=>el.isConnected&&document.activeElement===el)).toBe(true);
+  }
+  await expect(page.locator('.scenario-preview')).toContainText('Example layout');
+  await page.goto('/game-shelf/play/#home');
+  await page.reload();
+  await page.getByRole('button',{name:'New game',exact:true}).click();
+  for(const [label,value] of Object.entries(options))await expect(page.getByLabel(label,{exact:true})).toHaveValue(value);
+  await page.getByRole('button',{name:'Start solo game',exact:true}).click();
+  await expect(page.locator('#board')).toBeVisible();
+  const read=()=>page.evaluate(async()=>{
+   const {client}=await import('./session.js'),{packet}=await client.inspect();
+   return {settings:packet.view.state.game.settings,tiles:packet.view.state.board.tiles,ports:packet.view.state.board.ports};
+  });
+  const before=await read();
+  expect(before.settings).toMatchObject({scenario:{id:'island-voyage-random',version:1},friendlyRobber:false,playerCount:4,victoryPoints:12});
+  await expect(page.locator('#offline-status')).toContainText('Ready for offline',{timeout:30000});
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#board')).toBeVisible();
+  expect(await read()).toEqual(before);
+ }finally{await context.close();}
+});

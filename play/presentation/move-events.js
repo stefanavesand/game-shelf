@@ -1,3 +1,4 @@
+import {isIslandVoyage} from '../catan/rules/islands.js';
 import {RESOURCES,RESOURCE_NAMES,ownPlayer} from '../core/protocol.js';
 import {COSTS} from '../catan/rules/economy.js';
 // Canonical display keys do not depend on DOM order or player names.
@@ -19,7 +20,7 @@ export function describeMove(before,after){
  const mine=ownPlayer(v).resources,oldMine=ownPlayer(previous).resources;
  const resources=RESOURCES.map(resource=>({resource,amount:(mine[resource]||0)-(oldMine[resource]||0)})).filter(d=>d.amount);
  const scores=v.state.players.players.map(p=>({playerId:p.id,amount:p.victoryPoints-(previous.state.players.players.find(old=>old.id===p.id)?.victoryPoints??p.victoryPoints)})).filter(d=>d.amount>0);
- const awards=['longestRoad','largestArmy'].filter(key=>v.state.game[key]?.playerId&&v.state.game[key].playerId!==previous.state.game[key]?.playerId).map(key=>({playerId:v.state.game[key].playerId,name:key==='longestRoad'?(v.state.game.settings.scenario?.id==='island-voyage'?'Longest Route':'Longest Road'):'Largest Army'}));
+ const awards=['longestRoad','largestArmy'].filter(key=>v.state.game[key]?.playerId&&v.state.game[key].playerId!==previous.state.game[key]?.playerId).map(key=>({playerId:v.state.game[key].playerId,name:key==='longestRoad'?(isIslandVoyage(v.state)?'Longest Route':'Longest Road'):'Largest Army'}));
  const buildingType={'build road':'road','build ship':'ship','build settlement':'settlement','build city':'city'}[h.message];
  const cost=buildingType&&!(['build road','build ship'].includes(h.message)&&previous.state.game.phase==='road-building')?Object.entries(COSTS[buildingType]).map(([resource,amount])=>({resource,amount})):[];
  const rolled=h.message==='roll dice'?v.state.game.lastRoll:null;
