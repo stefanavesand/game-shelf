@@ -1,4 +1,4 @@
-import {test,expect} from './account-fixture.js';
+import {test,expect} from './legacy-solo-fixture.js';
 test('standalone recovery bypasses engine inspection, preserves snapshots/identity and requires explicit abandonment',async({page})=>{
  await page.goto('/game-shelf/recovery/');
  await page.evaluate(async()=>{localStorage.setItem('recovery-identity-sentinel','keep');const db=await new Promise(resolve=>{const r=indexedDB.open('game-shelf-solo-v1',1);r.onsuccess=()=>resolve(r.result);});await new Promise(resolve=>{const tx=db.transaction('records','readwrite');tx.objectStore('records').put({schemaVersion:1,local:true,current:'old-game',games:{'old-game':{artifact:'old',hash:'unchanged',state:{snapshot:{id:'old-game',seats:[{name:'Old player'}],state:{game:{phase:'main'}}}}}}},'account:alice');tx.oncomplete=resolve;});db.close();});

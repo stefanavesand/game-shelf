@@ -1,4 +1,4 @@
-import {test,expect} from './account-fixture.js';
+import {test,expect} from './legacy-solo-fixture.js';
 test('red uses both owned ports and still sees an unaffordable port after trading',async({browser})=>{
  const context=await browser.newContext();await context.route(/^https:\/\//,r=>r.abort());try{
  const page=await context.newPage();await page.goto('/game-shelf/play/#home');await page.getByRole('button',{name:'New game',exact:true}).click();await page.getByLabel('Play mode').selectOption('solo');await page.getByRole('button',{name:'Start solo game',exact:true}).click();await expect(page.locator('#board')).toBeVisible();

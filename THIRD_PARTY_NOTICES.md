@@ -15,3 +15,12 @@ This notice does not resolve licensing/asset questions for the pre-existing Open
 play/catan/rules/bot.js retains the full catan-ai MIT notice for the settlement-scoring adaptation. It does not license the whole engine as catan-ai code. Other extracted module origins and newly authored replacement helpers are recorded in [the engine guide](docs/CATAN_ENGINE.md) and [source manifest](docs/provenance/CATAN_SOURCE.json). No original OpenCatan artwork or legacy helper implementations were imported in this extraction.
 
 The optional Solo Planner worker also ships the frozen heuristic under `play/bots/policies/baselines/heuristic-1.1.0.js`, retaining its complete MIT notice. Import paths are rewritten during the build; the original experimental planner/trade modules do not add third-party dependencies. See [planner runtime provenance](SOURCE_PROVENANCE.md#opt-in-pwa-planner-runtime).
+
+## Optional CLASP Solo SDK
+
+Solo via CLASP loads the official `@clasp-to/core` package, pinned to 4.3.2,
+from jsDelivr or unpkg. Package metadata identifies the author as LumenCanvas
+and license as MIT; verified against the [pinned package metadata](https://cdn.jsdelivr.net/npm/@clasp-to/core@4.3.2/package.json).
+The SDK is not vendored in this repository or offline package. Its distribution
+retains its own upstream notices. The loopback, signed-link, framing and Solo
+composition adapters in this repository are original implementation code.

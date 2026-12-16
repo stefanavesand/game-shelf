@@ -24,8 +24,9 @@ storage key, refresh behavior, PKCE checks and player IDs. UI and game session
 routing no longer inspect Google metadata. Provider choice is made at session
 creation, not by accepting identities supplied in received messages.
 
-A key-based identity, key backup, device enrollment and revocation are not yet
-implemented. A new provider must implement those policies explicitly. Choosing an
+An opt-in key provider and encrypted identity backup are available; see
+[key identity](KEY_IDENTITY.md). Device enrollment and revocation remain later
+work. A new provider must implement those policies explicitly. Choosing an
 identity provider independently does not make its credentials acceptable to every
 transport: the existing managed relay still requires a valid Supabase token.
 
@@ -91,7 +92,9 @@ requires an explicit migration. Never clear an outbox to switch adapters.
 
 ## Limits and next integration steps
 
-- CLASP and native Bluetooth links are not wired into the production UI yet.
+- New Solo uses loopback; Solo via CLASP is available as a diagnostic play mode.
+  See [Solo modules](SOLO_TRANSPORTS.md). Multi-human CLASP and native Bluetooth
+  admission remain follow-ups.
 - There is one active authority per host identity/journal. While it is unavailable,
   peers pause and keep pending work. No election, failover or split-brain recovery.
 - The host journal must be restored before resuming after loss of host storage.

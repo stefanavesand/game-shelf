@@ -76,7 +76,7 @@ test('new games offer only Easy, Normal and Hard', async ({page}) => {
   await page.getByRole('button', {name: 'New game', exact: true}).click();
   const mode = page.getByLabel('Play mode', {exact: true});
   const level = page.getByLabel('Bot level', {exact: true});
-  expect(await mode.locator('option').evaluateAll(options => options.map(option => option.value))).toEqual(['friends', 'solo']);
+  expect(await mode.locator('option').evaluateAll(options => options.map(option => option.value))).toEqual(['friends', 'solo', 'solo-clasp']);
   await expect(level.locator('option')).toHaveText(['Easy', 'Normal', 'Hard']);
   await mode.selectOption('solo');
   await expect(level.locator('option')).toHaveText(['Easy', 'Normal', 'Hard']);
@@ -92,8 +92,11 @@ test('Road Plan and retired policies keep their bot assignments on offline resum
     await expect(page.locator('#offline-status')).toHaveText('Ready for offline', {timeout: 30000});
     await context.setOffline(true);
     await page.evaluate(async () => {
-      const {client} = await import('./session.js');
-      await client.execute('create', {mode: 'solo', playerCount: 4, botLevel: 'mixed-road'}, {botBudget: 0});
+      // Prepare a legacy save explicitly; new Solo only creates supported public levels.
+      // Reload below still verifies discovery/resume through the production mode router.
+      const {createLocalClient, createLocalStorage} = await import('./local/client.js');
+      const client = createLocalClient({storage: createLocalStorage({owner: () => 'alice'})});
+      await client.execute('create', {name: 'Alice', mode: 'solo', playerCount: 4, botLevel: 'mixed-road'}, {botBudget: 0});
     });
     await page.goto(root + '#game');
     await page.reload();

@@ -300,7 +300,7 @@ QUALITY-1 — 2026-11-21: use validated stored-append metadata to replay the ack
 ## Transport and identity adapters
 
 - **NET-01** Implemented independent application composition, neutral identity profiles, client-owned ordered journal and peer request/reply adapter. See [contract, limits and verification](TRANSPORT_AND_IDENTITY.md). Existing Google/HTTPS adapters remain defaults.
-- **NET-02** Implement and verify authenticated CLASP link and host discovery before enabling it in the app.
+- **NET-02** Added loopback Solo and signed Solo via CLASP using the shared host/replica. See [Solo transports](SOLO_TRANSPORTS.md). Multi-human admission, friend discovery and physical-device verification remain.
 - **NET-03** Implement native local/Bluetooth link, including framing and device lifecycle tests.
-- **ID-01** Implement key identity enrollment, encrypted backup, device linking and revocation; then retire Google and managed backend after replacement paths pass end-to-end checks.
+- **ID-01** Implemented opt-in key identity enrollment, encrypted backup/restore and signed one-time contact responses; see [identity contract and limitations](KEY_IDENTITY.md). Device linking, per-device revocation, identity UI and authenticated transport wiring remain. Retire Google and managed backend after replacement paths pass end-to-end checks.
 - **NET-04** Design journal transfer/host recovery before enabling automatic host handoff.

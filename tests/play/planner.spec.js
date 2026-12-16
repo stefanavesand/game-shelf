@@ -1,4 +1,4 @@
-import {test,expect} from './account-fixture.js';
+import {test,expect} from './legacy-solo-fixture.js';
 test('Standard uses strategic workers and saved plans reload offline',async({browser})=>{
  test.setTimeout(60000);
  const context=await browser.newContext(),page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));

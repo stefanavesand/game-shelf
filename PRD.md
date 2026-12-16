@@ -287,3 +287,7 @@ Owner-approved phone option B (2026-11-10): menu and player scores share one row
 ## Interchangeable transport and identity
 
 The owner wants to retire the managed backend and Google auth, with client-owned sessions that can use CLASP online and a local/Bluetooth link offline. Transport and identity are selected independently at application composition. See [adapter contracts and migration limits](docs/TRANSPORT_AND_IDENTITY.md). Current Google/HTTPS providers remain defaults until authenticated replacement adapters and identity recovery are verified.
+
+## Solo transport modules
+
+New offline Solo uses the shared client-host session path through a loopback adapter. A Solo via CLASP play mode tests signed communication through the public relay with one human and bots. Saved games retain their transport, and legacy Solo saves retain their original reader. See [Solo modules](docs/SOLO_TRANSPORTS.md).

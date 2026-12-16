@@ -1,4 +1,4 @@
-import {test,expect} from './account-fixture.js';
+import {test,expect} from './legacy-solo-fixture.js';
 const root='/game-shelf/play/';
 async function scenario(browser,accept){
  const context=await browser.newContext();await context.route(/^https:\/\//,route=>route.abort());const page=await context.newPage();

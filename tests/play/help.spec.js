@@ -1,4 +1,4 @@
-import {test,expect} from './account-fixture.js';
+import {test,expect} from './legacy-solo-fixture.js';
 const root='/game-shelf/play/';
 test('rules and all five card descriptions remain available offline on a phone-sized screen',async({browser})=>{
  const context=await browser.newContext({viewport:{width:390,height:844}});let external=0;await context.route(/^https:\/\//,route=>{external++;return route.abort();});

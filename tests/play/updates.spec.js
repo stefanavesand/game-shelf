@@ -180,7 +180,8 @@ test('a failed engine download releases its obsolete fence so the previous app c
 
 test('same-engine UI repair installs despite an opaque incompatible save and removes it automatically',async({browser})=>{
  const f=await open(browser);try{
-  const before=await solo(f.page);
+  // Keep this legacy-save recovery regression explicit after new Solo moved to loopback.
+  const before=await f.page.evaluate(async()=>{const {createLocalClient,createLocalStorage}=await import('./local/client.js');const client=createLocalClient({storage:createLocalStorage({owner:()=> 'alice'})}),p=await client.execute('create',{mode:'solo',name:'Alice'},{botBudget:0});return {room:p.roomId,revision:p.revision};});
   await f.page.evaluate(async()=>navigator.locks.request('game-shelf-local-solo',async()=>{const db=await new Promise(resolve=>{const r=indexedDB.open('game-shelf-solo-v1',1);r.onsuccess=()=>resolve(r.result);});await new Promise(resolve=>{const tx=db.transaction('records','readwrite'),store=tx.objectStore('records'),r=store.get('account:alice');r.onsuccess=()=>{const lib=r.result;lib.games[lib.current].artifact='previous-engine-fixture';delete lib.games[lib.current].state.snapshot.state;store.put(lib,'account:alice');};tx.oncomplete=resolve;});db.close();}));
   await f.page.goto(f.server.url+'#home');await f.page.reload();await expect(f.page.getByRole('dialog',{name:'Remove incompatible games?',exact:true})).toBeVisible();
   f.server.upgrade(false);await update(f.page);await expect(f.page.locator('#offline-status')).toHaveText('Update ready · installing automatically');
