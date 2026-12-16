@@ -22,13 +22,12 @@ import {createActivity} from './presentation/activity.js';
 import {createActivityScroll} from './presentation/activity-scroll.js';
 import {gameScreen} from './presentation/game-screen.js';
 import {createOverlays} from './presentation/overlays.js';
-import {createGoogleAuth,isGoogleReturn} from './core/google-auth.js';
 import {withUpdateLock} from './lifecycle.js';
 import {canSupplyOffer,updateTradeFeedback,unavailableIncomingOffer,resolveUnavailableOffers} from './trade-feedback.js';
 import {cardRules,ACTION_CARD_TIMING} from './help.js';
 import {setupPwa} from './pwa.js';
 import {offerDraft,offerIssue,tradeLimit,tradeLabel,bankChoices,bankBundles,bankTradeLimit,multipleBankTrade,ownedPorts,displayedBankRate} from './trade.js';
-import {client} from './session.js';
+import {client,identityProvider} from './session.js';
 import {draw} from './board.js';
 import {symbol} from './presentation/art.js';
 import {PlayError} from './core/errors.js';
@@ -39,14 +38,14 @@ const boardNavigation=createBoardNavigation();
 let packet=null,saved=null,screen='home',busy=false,ready=false,error=null,notice='',mode='',shipSource=null,selection=null,selectionRevision=-1,spatial=[],timer=null,modalRevision=null,modalRoom=null,modalYou=null,modalAction=null,lastRenderKey='',botSince=0,botRevision=-1;
 let knownGames=[],tradeFeedback=[],accountBusy=false,updateReloadPending=false;
 const audio=createGameAudio();
-const googleAuth=createGoogleAuth(),motion=createGameMotion({onCue:(kind,duration)=>audio.cue(kind,duration)}),movePacer=createMovePacer();
+const motion=createGameMotion({onCue:(kind,duration)=>audio.cue(kind,duration)}),movePacer=createMovePacer();
 const counts=createCountPresentation({onChange:()=>{render();schedule();}});
 function botOptions(){
  const trade=movePacer.takeTrade(packet);
  if(trade)return {botBudget:1,...trade};
  return {botBudget:counts.pending()?0:movePacer.takeBudget(packet)};
 }
-const activity=createActivity({principal:()=>googleAuth.profile()?.id||''}),activityScroll=createActivityScroll();
+const activity=createActivity({principal:()=>identityProvider.profile()?.id||''}),activityScroll=createActivityScroll();
 let invitationToken=new URLSearchParams(location.hash.split('?')[1]||'').get('invite');
 let tradeMode='players',bankGive=null,bankReceive=null,bankRevision=null,bankRatio=null,bankUnits=1,tradeViewKey=null,tradeEditing=false,counterDraftOfferId=null,tradeStartRevision=null,lastIncomingOffer=null;
 let incompatibleTarget=null,incompatibleRows=[],incompatibleBusy=false;
@@ -58,7 +57,7 @@ const entryOptions={
 };
 const entryFields={scenario:'scenario',level:'bot-level',gameMode:'game-mode',playerCount:'player-count',friendlyRobber:'friendly-robber'};
 let tradeDraft=null,opener=null,formDraft={room:null};
-function preferencesKey(){return 'game-shelf-new-game-v1:'+googleAuth.profile()?.id;}
+function preferencesKey(){return 'game-shelf-new-game-v1:'+identityProvider.profile()?.id;}
 function loadEntryOptions(){
  let stored;
  try{stored=JSON.parse(localStorage.getItem(preferencesKey()));}catch{}
@@ -79,15 +78,17 @@ function refreshCreateForm(){
  $('entry-robber-hint').textContent='Friendly robber protects opponents with 2 or fewer visible victory points from '+(isIslandScenario(scenario)?'robber and pirate':'robber')+' placement.';
  const submit=$('entry-form').querySelector('button[type="submit"]');
  submit.textContent=offline?'Start solo game':'Create game';
- submit.disabled=blocked()||(!navigator.onLine&&!offline);
+ submit.disabled=blocked()||(onlineUnavailable()&&!offline);
 }
 function announce(s){$('announcement').textContent=s;}
 const view=()=>packet?.view;
 const solo=()=>client.isLocal()||(packet?.status!=='waiting'&&packet?.members?.filter(s=>s.kind==='human').length===1&&packet?.members?.filter(s=>s.kind==='bot').length>=2);
 const player=id=>view()?.state.players.players.find(p=>p.id===id);
 const name=id=>player(id)?.name||packet?.members?.find(s=>s.id===id)?.name||'Player';
-const offlineAllowed=()=>client.isLocal()||['home','create'].includes(screen);
-const blocked=()=>updateReloadPending||busy||accountBusy||packet?.pendingRandom||!ready||!!saved?.pending||(!navigator.onLine&&!offlineAllowed())||!!(saved?.retryAt>Date.now());
+const internetUnavailable=()=>!navigator.onLine&&client.capabilities.requiresInternet!==false;
+const onlineUnavailable=()=>!navigator.onLine&&client.capabilities.remoteRequiresInternet!==false;
+const offlineAllowed=()=>client.capabilities.requiresInternet===false||client.isLocal()||['home','create'].includes(screen);
+const blocked=()=>updateReloadPending||busy||accountBusy||packet?.pendingRandom||!ready||!!saved?.pending||(internetUnavailable()&&!offlineAllowed())||!!(saved?.retryAt>Date.now());
 const count=id=>player(id)?.resourceCount||0;
 const offerRecipients=o=>o?(o.recipients||[o.to]):[];
 const pendingRecipients=o=>offerRecipients(o).filter(id=>!o.responses?.[id]);
@@ -115,17 +116,17 @@ function staleModal(){if($('discard-form')&&modalRoom===packet?.roomId&&modalYou
 function setScreen(next){screen=next;history.replaceState(null,'',`${location.pathname}#${next==='table'?'game':next}${next==='join'&&uuid(invitedRoom())?'?room='+invitedRoom()+(invitationToken?'&invite='+encodeURIComponent(invitationToken):''):''}`);render();$('app').focus({preventScroll:true});}
 function money(bundle){return bundleLabel(bundle).replaceAll('lumber','wood');}
 function recovery(){
-  if(!error&&packet?.pendingRandom&&navigator.onLine&&screen==='table')return '';
-  if(!error&&!saved?.pending&&(navigator.onLine||offlineAllowed()))return '';
+  if(!error&&packet?.pendingRandom&&!internetUnavailable()&&screen==='table')return '';
+  if(!error&&!saved?.pending&&(!internetUnavailable()||offlineAllowed()))return '';
   const permanent=error&&['AUTH_REQUIRED','UNSUPPORTED_VERSION','UPDATE_PENDING','SESSION_EXPIRED','UNSUPPORTED_BROWSER'].includes(error.code),pending=!!saved?.pending;
   const oldLocal=error?.code==='UNSUPPORTED_VERSION'&&knownGames.some(g=>g.local&&g.compatible===false);
-  const title=oldLocal?'An older saved game needs attention':!navigator.onLine?'You’re offline':error?.code==='AUTH_REQUIRED'?'Your player identity needs attention':error?.code==='SESSION_EXPIRED'?'This room has expired':error?.code==='UNSUPPORTED_VERSION'?'A compatible app is needed':pending?'Let’s check your original move':busy?'Reconnecting…':'The game needs a moment';
-  const text=oldLocal?'This saved game uses an older engine. It is still stored on this device. Abandon it below to start a new game.':!navigator.onLine?'Internet play is paused. Reconnect to check the game before making a move.':error?.message||(pending?'Your move is waiting for confirmation. We’ll resolve it before sending another.':'Check the connection to continue.');
-  return `<section class="recovery" role="status"><div><h2>${title}</h2><p>${esc(text)}</p>${oldLocal?'<p class="error-help">Reloading cannot change a saved game’s engine. Abandonment keeps the saved snapshot and leaves your player identity intact.</p>':permanent?'<p class="error-help">Keep the original installation and saved data. Returning to this room requires its original player identity.</p>':''}</div>${oldLocal?button('Review saved games','home','primary',busy):error?.code==='UPDATE_PENDING'?button('Return home','apply-update','primary',busy):error?.code==='UNSUPPORTED_VERSION'?(button('Reload app','reload-app','primary',busy)+(pending?button('Resolve move','refresh','',true):'')):button(pending?'Resolve move':'Reconnect','refresh','',busy||(!navigator.onLine&&!offlineAllowed())||(saved?.retryAt||0)>Date.now()||permanent)}</section>`;
+  const title=oldLocal?'An older saved game needs attention':internetUnavailable()?'You’re offline':error?.code==='AUTH_REQUIRED'?'Your player identity needs attention':error?.code==='SESSION_EXPIRED'?'This room has expired':error?.code==='UNSUPPORTED_VERSION'?'A compatible app is needed':pending?'Let’s check your original move':busy?'Reconnecting…':'The game needs a moment';
+  const text=oldLocal?'This saved game uses an older engine. It is still stored on this device. Abandon it below to start a new game.':internetUnavailable()?'Internet play is paused. Reconnect to check the game before making a move.':error?.message||(pending?'Your move is waiting for confirmation. We’ll resolve it before sending another.':'Check the connection to continue.');
+  return `<section class="recovery" role="status"><div><h2>${title}</h2><p>${esc(text)}</p>${oldLocal?'<p class="error-help">Reloading cannot change a saved game’s engine. Abandonment keeps the saved snapshot and leaves your player identity intact.</p>':permanent?'<p class="error-help">Keep the original installation and saved data. Returning to this room requires its original player identity.</p>':''}</div>${oldLocal?button('Review saved games','home','primary',busy):error?.code==='UPDATE_PENDING'?button('Return home','apply-update','primary',busy):error?.code==='UNSUPPORTED_VERSION'?(button('Reload app','reload-app','primary',busy)+(pending?button('Resolve move','refresh','',true):'')):button(pending?'Resolve move':'Reconnect','refresh','',busy||(internetUnavailable()&&!offlineAllowed())||(saved?.retryAt||0)>Date.now()||permanent)}</section>`;
 }
 function title(){if(packet?.pendingRandom)return ['Rolling dice…','Waiting for the host to record the result. Keep this game open.'];return turnTitle({view:view(),pending:saved?.pending,mode,unavailable:unavailableIncomingOffer(view()),incoming:incoming(),name});}
 function resourcesPanel(){return resourceHand(counts.view()||view());}
-function cardsPanel(){return developmentCards(view(),{disabled:busy||(!navigator.onLine&&!client.isLocal())});}
+function cardsPanel(){return developmentCards(view(),{disabled:busy||(internetUnavailable()&&!client.isLocal())});}
 function selectSpatial(){
   const v=view();if(!v)return [];
   const automatic=v.state.game.phase.startsWith('setup-')||['robber-move','road-building'].includes(v.state.game.phase);
@@ -165,13 +166,13 @@ function drawTable(){
  return gameScreen({view:counts.view()||v,experimentalSeats:packet?.experimentalSeats,experimentalBot:packet?.experimentalBot,heading,description,actor:actorStatus(v),actors:actingPlayers(v),entries:activity.observe(packet),flowActions:flowActions(),saving:(busy||!!saved?.pending)&&!packet?.pendingRandom,resources:resourcesPanel(),placements:placements(),actions:actions(),recovery:recovery(),cards:ownPlayer(counts.view()||v).developmentCards.filter(c=>!c.isPlayed).length,offer:v.offer&&(incoming()&&canSupplyOffer(v)||v.offer.from===v.you)?button(incoming()?'View offer':'View your offer','offer','primary'):'',continueOffer:unavailableIncomingOffer(v)?button('Continue game','skip-offer','primary',blocked()):''});
 }
 function render(){
-  counts.observe(packet,{enabled:screen==='table'&&!!googleAuth.profile()&&!document.hidden});
+  counts.observe(packet,{enabled:screen==='table'&&!!identityProvider.profile()&&!document.hidden});
   const focused=document.activeElement?.id,feedPosition=activityScroll.capture();
-  document.body.classList.toggle('table-screen',screen==='table'&&!!view()&&!!googleAuth.profile());
-  const hasAccount=!!googleAuth.profile();$('room').hidden=false;$('room').disabled=updateReloadPending;$('help').disabled=updateReloadPending;document.querySelector('.header-turn').textContent=screen==='table'&&view()?title()[0]:'';
-  const refreshDisabled=updateReloadPending||busy||(!navigator.onLine&&!offlineAllowed())||(saved?.retryAt||0)>Date.now(),connection=client.isLocal()?(busy?'Saving…':'Local · saved'):!navigator.onLine?'Offline':busy?'Checking game…':packet?.pendingRandom?'Waiting for host':saved?.pending?'Move unresolved':ready?'Up to date':'Reconnect';
+  document.body.classList.toggle('table-screen',screen==='table'&&!!view()&&!!identityProvider.profile());
+  const hasAccount=!!identityProvider.profile();$('room').hidden=false;$('room').disabled=updateReloadPending;$('help').disabled=updateReloadPending;document.querySelector('.header-turn').textContent=screen==='table'&&view()?title()[0]:'';
+  const refreshDisabled=updateReloadPending||busy||(internetUnavailable()&&!offlineAllowed())||(saved?.retryAt||0)>Date.now(),connection=client.isLocal()?(busy?'Saving…':'Local · saved'):internetUnavailable()?'Offline':busy?'Checking game…':packet?.pendingRandom?'Waiting for host':saved?.pending?'Move unresolved':ready?'Up to date':'Reconnect';
   if($('refresh').disabled!==refreshDisabled)$('refresh').disabled=refreshDisabled;
-  $('refresh').classList.toggle('paused',(!navigator.onLine&&!client.isLocal())||!!error);
+  $('refresh').classList.toggle('paused',(internetUnavailable()&&!client.isLocal())||!!error);
   if($('connection').textContent!==connection)$('connection').textContent=connection;
   let html='';
   if(!hasAccount){screen='home';html=`<section class="home-screen"><p class="eyebrow">Game Shelf</p><h1>Let’s play.</h1>${accountPanel()}</section>`;}
@@ -181,7 +182,7 @@ function render(){
     games=recentGames(games,saved?.roomId);
     html=`${recovery()}<section class="home-screen"><p class="eyebrow">Game Shelf</p><h1>Catan</h1><p class="muted">Continue a saved game or start a new one.</p><div class="home-actions">${button('New game','create','primary',blocked())}${button('Join a game','join','',blocked())}</div><section class="saved-games" aria-label="Saved games"><h2>Your games</h2>${games.length?games.map(g=>`<article class="saved-game"><div><h3 title="${esc(g.players.join(' · ')||'Saved game')}">${esc(g.players.join(' · ')||'Saved game')}</h3><p>${g.mode?`${g.mode==='solo'?'Solo':g.mode==='solo-relay'?'Solo via backend':'Online'} · ${g.playerCount||3} players`:'Open to check players and bot level'}${g.scenario?' · '+esc(g.scenario):''}${g.botLevel?' · '+(g.botLevel==='easy'?'Easy':g.botLevel==='hard'?'Hard':g.botLevel==='experimental'?botModelLabel(g.experimentalBot)||'Experimental':g.botLevel==='mixed'?'Standard + '+(botModelLabel(g.experimentalBot)||'Experimental'):'Normal'):''} · ${g.status==='waiting'?'Waiting in lobby':g.status==='ended'?'Finished':'In progress'}</p></div><div class="saved-game-actions">${button(g.status==='ended'?'View result':'Resume game',`resume-game:${g.roomId}`,'',blocked())}<button type="button" class="quiet saved-game-remove" data-action="abandon-game:${esc(g.roomId)}" aria-label="Abandon game" title="Abandon game" ${busy||saved?.pending?'disabled':''}>×</button></div></article>`).join(''):'<p class="muted">No saved games yet. Choose New game to get started.</p>'}<p class="safe-hint">Games opened in this browser appear here. Keep its data to retain your player identity. Solo offline games work without internet. Online modes require internet.</p></section>${accountPanel()}</section>`;
   }
-  else if(['create','join'].includes(screen))html=`${recovery()}<section class="form-card">${button('← Back','home','back-link')}<p class="eyebrow">Catan</p><h1>${screen==='create'?'New game':'Join a game'}</h1>${screen==='create'?'<p class="muted" id="entry-mode-hint"></p>':'<p class="muted">Join the lobby before the host starts the game.</p>'}<form id="entry-form"><div class="form-fields">${screen==='create'?`${scenarioPicker()}<label for="friendly-robber">Robber rule</label><select id="friendly-robber"><option value="friendly">Friendly robber</option><option value="normal">Normal robber</option></select><p class="muted" id="entry-robber-hint"></p><label for="player-count">Game size</label><select id="player-count"><option value="3">3 players</option><option value="4">4 players</option></select><label for="game-mode">Play mode</label><select id="game-mode"><option value="friends">Online · invite friends</option><option value="solo">Solo offline · play against bots</option></select><label for="bot-level">Bot level</label><select id="bot-level"><option value="easy">Easy</option><option value="standard">Normal</option><option value="hard">Hard</option></select>`:`<label for="room-id">Room ID</label><input id="room-id" value="${esc(formDraft.room??invitedRoom()??'')}" autocomplete="off"><label for="invite-token">Invitation link or token</label><input id="invite-token" value="${esc(invitationToken||'')}" required autocomplete="off">`}</div><button class="primary" type="submit" ${screen==='join'&&(blocked()||!navigator.onLine)?'disabled':''}>${screen==='join'?'Join game':'Create game'}</button></form><p class="safe-hint">${saved?.persistent===false&&client.isLocal()?'Persistent storage was not granted. Your browser may remove local saves.':'Local games stay on this device. Clearing browser data removes saves and identity.'}</p></section>`;
+  else if(['create','join'].includes(screen))html=`${recovery()}<section class="form-card">${button('← Back','home','back-link')}<p class="eyebrow">Catan</p><h1>${screen==='create'?'New game':'Join a game'}</h1>${screen==='create'?'<p class="muted" id="entry-mode-hint"></p>':'<p class="muted">Join the lobby before the host starts the game.</p>'}<form id="entry-form"><div class="form-fields">${screen==='create'?`${scenarioPicker()}<label for="friendly-robber">Robber rule</label><select id="friendly-robber"><option value="friendly">Friendly robber</option><option value="normal">Normal robber</option></select><p class="muted" id="entry-robber-hint"></p><label for="player-count">Game size</label><select id="player-count"><option value="3">3 players</option><option value="4">4 players</option></select><label for="game-mode">Play mode</label><select id="game-mode"><option value="friends">Online · invite friends</option><option value="solo">Solo offline · play against bots</option></select><label for="bot-level">Bot level</label><select id="bot-level"><option value="easy">Easy</option><option value="standard">Normal</option><option value="hard">Hard</option></select>`:`<label for="room-id">Room ID</label><input id="room-id" value="${esc(formDraft.room??invitedRoom()??'')}" autocomplete="off"><label for="invite-token">Invitation link or token</label><input id="invite-token" value="${esc(invitationToken||'')}" required autocomplete="off">`}</div><button class="primary" type="submit" ${screen==='join'&&(blocked()||onlineUnavailable())?'disabled':''}>${screen==='join'?'Join game':'Create game'}</button></form><p class="safe-hint">${saved?.persistent===false&&client.isLocal()?'Persistent storage was not granted. Your browser may remove local saves.':'Local games stay on this device. Clearing browser data removes saves and identity.'}</p></section>`;
   else if(packet?.status==='waiting'&&packet.lobby)html=recovery()+renderLobby();
   else if(packet?.status==='waiting')html=`${recovery()}<section class="form-card"><p class="eyebrow">Your game is ready</p><h1>One seat for a friend.</h1><p class="muted">Share the invitation. Your friend joins from their own browser or installed app.</p>${packet.lobby?.scenario?`<p class="muted">Scenario: ${esc(packet.lobby.scenario)}</p>`:''}<p class="muted">Robber: ${packet.lobby?.friendlyRobber?'Friendly':'Normal'}</p><div class="lobby-seats">${packet.members.map(m=>`<div class="lobby-seat"><span class="avatar ${m.kind==='bot'?'bot':''}">${m.kind==='bot'?'B':'Y'}</span><div><strong>${esc(m.name)}${m.kind==='bot'?` · Bot (${m.level})`:' · You'}</strong><p class="muted">Ready to play</p></div></div>`).join('')}<div class="lobby-seat"><span class="avatar alex">?</span><div><strong>Your friend</strong><p class="muted">Waiting for the invitation</p></div></div></div><div class="lobby-buttons">${button('Share invitation','share','primary',busy)}${button('Check the game','refresh','quiet',busy)}</div><p class="lobby-status">The board opens when your friend joins. You keep your own separate seats.</p></section>`;
   else if(view())html=drawTable();else html=`${recovery()}<section class="empty-state"><h1>Checking your game.</h1><p class="muted">Your saved room and player identity are being restored.</p>${button('Return to start','home','quiet',busy)}</section>`;
@@ -195,9 +196,9 @@ function render(){
     $('board-zoom').setAttribute('aria-pressed',$('board').dataset.zoomed);
   }renderedBoard=boardKey;}
 
-  activityScroll.restore(feedPosition);audio.observe(packet,{active:screen==='table'&&!!googleAuth.profile()});
+  activityScroll.restore(feedPosition);audio.observe(packet,{active:screen==='table'&&!!identityProvider.profile()});
   if(sheet.open&&view()&&$('sheet-body').querySelector('.score-detail'))refreshScores(view());
-  const completion=motion.present(packet,{enabled:screen==='table'&&!!googleAuth.profile()&&!document.hidden});if(completion)counts.completeOn(packet,completion);
+  const completion=motion.present(packet,{enabled:screen==='table'&&!!identityProvider.profile()&&!document.hidden});if(completion)counts.completeOn(packet,completion);
   if(replaced&&focused&&$(focused)&&!Object.values(entryFields).includes(focused))$(focused).focus({preventScroll:true});
   if($('sidebar').open)renderMenu();
   if(notice&&screen==='table'&&view())announce(notice);
@@ -222,7 +223,7 @@ function apply(next){
 function schedule(){
  clearTimeout(timer);
  if(['home','create','join'].includes(screen)&&!saved?.pending)return;
- if(document.hidden||(!navigator.onLine&&!client.isLocal())||busy)return;
+ if(document.hidden||(internetUnavailable()&&!client.isLocal())||busy)return;
  if(error&&!error.retryable)return;
  if(saved?.pending||saved?.roomId||(saved?.retryAt||0)>Date.now()){
   const watchingBot=packet?.view&&actingPlayers(packet.view).some(id=>packet.view.seats.find(s=>s.id===id)?.kind==='bot');
@@ -231,12 +232,12 @@ function schedule(){
  }
 }
 function sync(op,args={},options={}){
-  if(updateReloadPending||!googleAuth.profile()||!op&&screen==='home'&&!packet&&!saved?.pending&&knownGames.some(g=>g.compatible===false))return Promise.resolve();
+  if(updateReloadPending||!identityProvider.profile()||!op&&screen==='home'&&!packet&&!saved?.pending&&knownGames.some(g=>g.compatible===false))return Promise.resolve();
   if(activeSync){
     if(!op)return activeSync;
     // Keep the exact selected command while a read finishes; never drop a click.
     busy=true;ready=false;render();
-    return activeSync.then(()=>{if(error||(!navigator.onLine&&!offlineAllowed()))return;
+    return activeSync.then(()=>{if(error||(internetUnavailable()&&!offlineAllowed()))return;
       if(args.action?.type==='DISCARD_RESOURCES'&&args.roomId===packet?.roomId&&pendingDiscard()&&
          handCount(args.action.resources)===view().state.game.discardAmounts[view().you]&&
          RESOURCES.every(r=>args.action.resources[r]<=ownPlayer(view()).resources[r])){
@@ -253,7 +254,7 @@ async function observeTrades(v,outgoing){
 }
 async function runSync(op,args={},options={}){
   clearTimeout(timer);
-  if(!navigator.onLine&&!offlineAllowed()){ready=false;error=new PlayError('NETWORK_UNAVAILABLE','Internet play is paused. Your saved data is still here.',{retryable:true});render();return;}
+  if(internetUnavailable()&&!offlineAllowed()){ready=false;error=new PlayError('NETWORK_UNAVAILABLE','Internet play is paused. Your saved data is still here.',{retryable:true});render();return;}
   const background=!op&&ready&&!error&&(!saved?.pending||packet?.pendingRandom)&&!!packet;
   if(!background){busy=true;ready=false;error=null;render();}
   try{
@@ -399,21 +400,22 @@ async function statisticsPanel(tab='game'){
 }
 function resultPanel(){const v=view(),g=v.state.game;if(g.phase!=='ended')return;openSheet('An evening well played',`<div class="result"><span class="result-icon" aria-hidden="true">✧</span><p class="eyebrow">The island has a winner</p><h1>${g.winnerId===v.you?'You win.':esc(name(g.winnerId))+' wins.'}</h1><p class="muted">Thanks for a game together.</p>${v.state.players.players.map(p=>`<button type="button" data-action="player:${esc(p.id)}" class="result-score ${p.id===g.winnerId?'winner':''}"><span>${esc(p.name)}</span><span>${g.finalScores[p.id]} VP →</span></button>`).join('')}<div class="sheet-actions">${button('Detailed scores','scores','primary')}${button('View the board','close','quiet')}${button('Statistics','statistics:game','primary')}</div></div>`);}
 function invitedRoom(){return new URLSearchParams(location.hash.split('?')[1]||'').get('room');}
-const accountBlocked=()=>updateReloadPending||accountBusy||busy||!!saved?.pending||!navigator.onLine||!!(error&&error.code!=='AUTH_REQUIRED');
+const identityUnavailable=()=>!navigator.onLine&&identityProvider.requiresInternet!==false;
+const accountBlocked=()=>updateReloadPending||accountBusy||busy||!!saved?.pending||identityUnavailable()||!!(error&&error.code!=='AUTH_REQUIRED');
 function accountPanel(){
- try{const p=googleAuth.profile();return `<section class="account-section" aria-label="Account"><div><h2>${p?'Google account':'Welcome to Game Shelf'}</h2><p class="muted">${p?esc(p.email||p.name):'Sign in to start a game or join friends. After signing in, Solo also works offline.'}</p></div><div class="account-actions">${p?button('Sign in again','google-sign-in','quiet',accountBlocked())+button('Sign out','google-sign-out','quiet',blocked()||!navigator.onLine):button('Sign in with Google','google-sign-in','',accountBlocked())}</div></section>`;}catch{return '<section class="account-section"><p>Saved account details could not be read. Your data has been kept.</p></section>';}
+ try{const p=identityProvider.profile();return `<section class="account-section" aria-label="Account"><div><h2>${p?esc(identityProvider.label)+' account':'Welcome to Game Shelf'}</h2><p class="muted">${p?esc(p.email||p.name):'Sign in to start a game or join friends. After signing in, Solo also works offline.'}</p></div><div class="account-actions">${p?button('Sign in again','account-sign-in','quiet',accountBlocked())+button('Sign out','account-sign-out','quiet',blocked()||identityUnavailable()):button('Sign in with '+identityProvider.label,'account-sign-in','',accountBlocked())}</div></section>`;}catch{return '<section class="account-section"><p>Saved account details could not be read. Your data has been kept.</p></section>';}
 }
 async function changeAccount(work){
  const result=await withUpdateLock(async()=>{
-  if(googleAuth.profile()&&!await client.canUpdate(self.OFFLINE_ENGINE))throw new PlayError('ACCOUNT_BUSY','Resolve pending moves before changing account.');
+  if(identityProvider.profile()&&!await client.canUpdate(self.OFFLINE_ENGINE))throw new PlayError('ACCOUNT_BUSY','Resolve pending moves before changing account.');
   await work();return true;
  });
  if(result===null)throw new PlayError('ACCOUNT_BUSY','Another window is saving a move. Wait for it to finish before signing in or out.');
 }
 async function accountAction(signOut=false){
- if(updateReloadPending||accountBusy||busy||saved?.pending||!navigator.onLine)return;
- accountBusy=true;let navigating=false;notice=signOut?'Signing out…':'Opening Google sign-in…';render();
- try{await changeAccount(async()=>{if(signOut){await googleAuth.signOut();history.replaceState(null,'',location.pathname+'#home');location.reload();}else location.assign(await googleAuth.start(location.href));navigating=true;});}
+ if(updateReloadPending||accountBusy||busy||saved?.pending||identityUnavailable())return;
+ accountBusy=true;let navigating=false;notice=signOut?'Signing out…':'Opening sign-in…';render();
+ try{await changeAccount(async()=>{if(signOut){await identityProvider.signOut();history.replaceState(null,'',location.pathname+'#home');location.reload();}else {const target=await identityProvider.start(location.href);if(target){location.assign(target);navigating=true;}}if(signOut)navigating=true;});}
  catch(e){notice=e.message||'Sign-in could not be started. Please try again.';}
  finally{if(!navigating)accountBusy=false;render();}
 }
@@ -444,10 +446,10 @@ async function dispatch(action,el){
  const events=[...tradeFeedback.map(e=>'Trade · '+e.message),...(view()?.history||[]).map(h=>name(h.playerId)+': '+h.message)].reverse();
  openSheet('Activity',events.map(text=>`<article class="activity-item"><p>${esc(text)}</p></article>`).join('')||'<p>No moves yet.</p>');itemPages($('sheet-body'),'.activity-item',{label:'Activity page',perPage:()=>innerHeight<500?1:3});return;}
   if(action==='account'){openSheet('Account',accountPanel()+`${saved?.persistent===false?'<p>Persistent storage was not granted. Keep a copy of important game details.</p>':''}`);return;}
-  if(action==='google-sign-in'){await accountAction();return;}
-  if(action==='google-sign-out'){if(blocked())return;openSheet('Sign out?',`<p>Sign in again to access your games. Solo saves stay on this device.</p><div class="sheet-actions">${button('Cancel','close','quiet')}${button('Sign out','google-sign-out-confirm','primary')}</div>`);return;}
-  if(!googleAuth.profile()&&!['help','google-sign-out-confirm'].includes(action))return;
-  if(action==='google-sign-out-confirm'){closeSheet();await accountAction(true);return;}
+  if(action==='account-sign-in'){await accountAction();return;}
+  if(action==='account-sign-out'){if(blocked())return;openSheet('Sign out?',`<p>Sign in again to access your games. Solo saves stay on this device.</p><div class="sheet-actions">${button('Cancel','close','quiet')}${button('Sign out','account-sign-out-confirm','primary')}</div>`);return;}
+  if(!identityProvider.profile()&&!['help','account-sign-out-confirm'].includes(action))return;
+  if(action==='account-sign-out-confirm'){closeSheet();await accountAction(true);return;}
   if(action==='apply-update'){error=null;ready=true;closeSheet();setScreen('home');return;}
   if(action==='reload-app'){location.reload();return;}
   if(action==='help'){helpPanel();return;}
@@ -521,7 +523,7 @@ async function dispatch(action,el){
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el||el.disabled)return;e.preventDefault();dispatch(el.dataset.action,el).catch(()=>{notice='That choice could not be completed. Please check the game.';render();});});
 document.addEventListener('submit',e=>{
   const form=e.target;if(!['entry-form','trade-form','discard-form','choice-form'].includes(form.id))return;e.preventDefault();if(blocked())return;
-  if(form.id==='entry-form'){const name=googleAuth.profile()?.name;if(!name)return;if(screen==='create')sync('create',{name,scenario:$('scenario').value,friendlyRobber:$('friendly-robber').value==='friendly',playerCount:Number($('player-count').value),botLevel:$('bot-level').value,...($('game-mode').value==='solo'?{mode:'solo'}:{})},{replace:true});else{const roomId=$('room-id').value.trim();if(roomId===saved?.roomId){setScreen('table');sync();return;}let inviteToken=$('invite-token')?.value.trim()||invitationToken;try{if(inviteToken?.startsWith('http'))inviteToken=new URLSearchParams(new URL(inviteToken).hash.split('?')[1]).get('invite');}catch{}if(!inviteToken){notice='Enter the invitation link or token.';render();return;}sync('join',{name,roomId,inviteToken},{replace:true});}return;}
+  if(form.id==='entry-form'){const name=identityProvider.profile()?.name;if(!name)return;if(screen==='create')sync('create',{name,scenario:$('scenario').value,friendlyRobber:$('friendly-robber').value==='friendly',playerCount:Number($('player-count').value),botLevel:$('bot-level').value,...($('game-mode').value==='solo'?{mode:'solo'}:{})},{replace:true});else{const roomId=$('room-id').value.trim();if(roomId===saved?.roomId){setScreen('table');sync();return;}let inviteToken=$('invite-token')?.value.trim()||invitationToken;try{if(inviteToken?.startsWith('http'))inviteToken=new URLSearchParams(new URL(inviteToken).hash.split('?')[1]).get('invite');}catch{}if(!inviteToken){notice='Enter the invitation link or token.';render();return;}sync('join',{name,roomId,inviteToken},{replace:true});}return;}
   if(staleModal())return;
   if(form.id==='choice-form'){const choice=modalAction?.[Number($('move-choice').value)];if(choice)sendAction(choice);return;}
   const data=new FormData(form),me=ownPlayer(view());
@@ -538,7 +540,7 @@ document.addEventListener('change',e=>{
  try{localStorage.setItem(preferencesKey(),JSON.stringify(Object.fromEntries(Object.keys(entryFields).map(k=>[k,formDraft[k]]))));}catch{}
  refreshCreateForm();
 });
-$('help').onclick=()=>helpPanel();$('refresh').onclick=()=>{if(googleAuth.profile())sync();};$('room').onclick=()=>showMenu();
+$('help').onclick=()=>helpPanel();$('refresh').onclick=()=>{if(identityProvider.profile())sync();};$('room').onclick=()=>showMenu();
 window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#join')){invitationToken=new URLSearchParams(location.hash.split('?')[1]||'').get('invite')||invitationToken;formDraft.room=invitedRoom();if(saved?.pending){notice='Resolve your current move before joining another game.';render();}else setScreen('join');}else if(location.hash==='#home')dispatch('home');});
 window.addEventListener('offline',()=>{clearTimeout(timer);if(offlineAllowed()){error=null;render();schedule();return;}ready=false;error=new PlayError('NETWORK_UNAVAILABLE','Internet play is paused. Your data is still here.',{retryable:true});render();});
 async function refreshCleanupHome(){
@@ -551,7 +553,7 @@ async function offerIncompatibleGames(engine=self.OFFLINE_ENGINE,{startup=false,
  if(incompatibleBusy||busy||accountBusy)return false;
  let refs;try{refs=await self.GameShelfUpdateState.incompatible(engine,[PLANNER_POLICY]);}catch{throw new PlayError('STORAGE_FAILURE','Your player data could not be saved or read. No new move was sent. Keep this installation and fix storage before continuing.');}if(!refs.length)return false;
  let games=[];try{games=await client.games(engine);}catch{/* Obsolete snapshots must not prevent metadata-only recovery. */}
- const principal=googleAuth.profile()?.id;
+ const principal=identityProvider.profile()?.id;
  const old=refs.map(ref=>{const mine=ref.owner===principal||ref.owner==='account:'+principal,game=mine?games.find(g=>g.roomId===ref.roomId):null;return {...ref,...(game||{players:['Saved game on this device'],mode:ref.kind})};});
  if(!old.length)return false;
  if(startup){if(location.hash.startsWith('#join'))formDraft.room=invitedRoom();knownGames=games;packet=null;saved=null;error=null;ready=true;setScreen('home');}
@@ -580,9 +582,9 @@ function resumeForeground(){
 }
 window.addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(timer);motion.reset();counts.reset();movePacer.reset();}else resumeForeground();});window.addEventListener('pageshow',()=>{if(saved)resumeForeground();});
 async function boot(){
-  if(isGoogleReturn(location.href)){const href=location.href;history.replaceState(null,'',location.pathname+'#home');accountBusy=true;notice='Completing Google sign-in…';render();try{await changeAccount(()=>googleAuth.finish(href,path=>history.replaceState(null,'',path)));notice='Signed in with Google.';}catch(e){notice=e.message||'Google sign-in could not be completed. Please try again.';}finally{accountBusy=false;}}
+  if(identityProvider.isReturn?.(location.href)){const href=location.href;history.replaceState(null,'',location.pathname+'#home');accountBusy=true;notice='Completing sign-in…';render();try{await changeAccount(()=>identityProvider.finish(href,path=>history.replaceState(null,'',path)));notice='Signed in.';}catch(e){notice=e.message||'Sign-in could not be completed. Please try again.';}finally{accountBusy=false;}}
   invitationToken=new URLSearchParams(location.hash.split('?')[1]||'').get('invite')||invitationToken;
-  try{if(await offerIncompatibleGames(self.OFFLINE_ENGINE,{startup:true}))return;knownGames=await client.games();const existing=await client.inspect();saved=existing.state;packet=existing.packet;screen=location.hash==='#home'?'home':location.hash.startsWith('#join')&&invitedRoom()!==saved.roomId?'join':saved.roomId?'table':'home';ready=screen==='home'?!saved.pending:!saved.roomId&&!saved.pending;render();if((navigator.onLine||client.isLocal())&&(saved.roomId||saved.pending)&&(screen!=='home'||saved.pending))await sync();}catch(e){error=e;ready=false;render();}
+  try{if(await offerIncompatibleGames(self.OFFLINE_ENGINE,{startup:true}))return;knownGames=await client.games();const existing=await client.inspect();saved=existing.state;packet=existing.packet;screen=location.hash==='#home'?'home':location.hash.startsWith('#join')&&invitedRoom()!==saved.roomId?'join':saved.roomId?'table':'home';ready=screen==='home'?!saved.pending:!saved.roomId&&!saved.pending;render();if((!internetUnavailable()||client.isLocal())&&(saved.roomId||saved.pending)&&(screen!=='home'||saved.pending))await sync();}catch(e){error=e;ready=false;render();}
 }
 trackViewport();boot();
 

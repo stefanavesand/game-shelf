@@ -283,3 +283,7 @@ Owner-approved illustrated layout (2026-11-08): reproduce the generated referenc
 Owner-approved: horizontal clickable player scores, chronological scrollable activity with the current action last, and a fixed six-tile hand including development Cards with main buttons beneath. Preserve a square board, no outer game-page scrolling, reader position and private card information. Final detailed scores remain reachable after completion. See [UI requirements and implementation](docs/RESPONSIVE_UI.md). This supersedes older separate history/action-strip descriptions.
 
 Owner-approved phone option B (2026-11-10): menu and player scores share one row, island size is retained, surplus sea is cropped, and compact harbor symbols connect to the midpoint of their exact coastal edge. Only the activity feed scrolls. This supersedes the square surface on portrait phones; tablet layout remains fixed and square.
+
+## Interchangeable transport and identity
+
+The owner wants to retire the managed backend and Google auth, with client-owned sessions that can use CLASP online and a local/Bluetooth link offline. Transport and identity are selected independently at application composition. See [adapter contracts and migration limits](docs/TRANSPORT_AND_IDENTITY.md). Current Google/HTTPS providers remain defaults until authenticated replacement adapters and identity recovery are verified.
