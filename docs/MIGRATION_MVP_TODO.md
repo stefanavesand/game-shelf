@@ -296,3 +296,11 @@ UX-09 — 2026-11-21: adopt owner-exported Sites feedback profiles in 0.15.6, in
 TRADE-UI / QUALITY-1 — 2026-11-21: multi-card atomic bank/port quantities and an opt-in Solo via backend connection-test mode are implemented for 0.15.7. Existing Solo remains offline. Request timing is readable/resettable from the test-mode sidebar. See [behavior and verification](BANK_QUANTITIES_AND_RELAY_SOLO.md).
 
 QUALITY-1 — 2026-11-21: use validated stored-append metadata to replay the acknowledged message without reading it back. An uncontended command retains pre-sync/verification while reducing HTTP round trips from five to three. See [proof, recovery and measurement scope](RELAY_APPEND_OPTIMIZATION.md). Backend per-request work remains separate.
+
+## Transport and identity adapters
+
+- **NET-01** Implemented independent application composition, neutral identity profiles, client-owned ordered journal and peer request/reply adapter. See [contract, limits and verification](TRANSPORT_AND_IDENTITY.md). Existing Google/HTTPS adapters remain defaults.
+- **NET-02** Implement and verify authenticated CLASP link and host discovery before enabling it in the app.
+- **NET-03** Implement native local/Bluetooth link, including framing and device lifecycle tests.
+- **ID-01** Implement key identity enrollment, encrypted backup, device linking and revocation; then retire Google and managed backend after replacement paths pass end-to-end checks.
+- **NET-04** Design journal transfer/host recovery before enabling automatic host handoff.
