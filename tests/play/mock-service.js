@@ -14,7 +14,7 @@ export function service({phase='setup',loseReply=false,futureReply=false,loseCre
   const error=(code,message=code)=>({ok:false,apiVersion:1,error:{code,message}});
   async function attach(context,principal,{legacy=false,identity=true}={}){
     // UI fixture port only. Real local/relay sessions are covered separately.
-    await context.route('**/play/session.js',route=>route.fulfill({contentType:'text/javascript',body:"import {createClient} from './core/client.js';export const client=createClient();client.isLocal=()=>false;client.canUpdate=async()=>true;"}));
+    await context.route('**/play/session.js',route=>route.fulfill({contentType:'text/javascript',body:"import {createClient} from './core/client.js';import {createGoogleIdentityProvider} from './identity/google.js';export const identityProvider=createGoogleIdentityProvider();export const client=createClient();client.isLocal=()=>false;client.canUpdate=async()=>true;"}));
     await context.addInitScript(({AUTH,STATE,session,roomId,identity,legacy})=>{if(identity)localStorage.setItem(AUTH,JSON.stringify(session));else{localStorage.removeItem(AUTH);localStorage.setItem('account-fixture-initialized','yes');}if(legacy&&!localStorage.getItem(STATE))localStorage.setItem(STATE,JSON.stringify({schemaVersion:1,roomId,pending:null}));},{AUTH,STATE,session:auth(principal),roomId,identity,legacy});
     await context.route('https://ppaixjqaixwnebhxfjeb.supabase.co/**',async route=>{authCalls++;const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*'};if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers});return;}await route.fulfill({headers,json:auth(principal)});});
     await context.route(endpoint,async route=>{
