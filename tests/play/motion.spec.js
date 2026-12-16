@@ -1,4 +1,4 @@
-import {test,expect} from './account-fixture.js';
+import {test,expect} from './legacy-solo-fixture.js';
 const root='/game-shelf/play/';
 for(const reducedMotion of ['no-preference','reduce'])test(`bot placements are saved individually, paced and explained (${reducedMotion})`,async({browser})=>{
  const context=await browser.newContext({viewport:{width:390,height:664},reducedMotion});

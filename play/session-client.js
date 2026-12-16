@@ -1,7 +1,9 @@
+import {createModeClient} from './mode-client.js';
 import {PlayError} from './core/errors.js';
 
 // Composition is fixed for this session: never hot-swap an unresolved game's identity or journal.
-export function createGameSession({identity,online,local,statistics,sessionLock=work=>work(),updateLock=work=>work()}={}){
+export function createGameSession(options={}){if(options.solo&&options.clasp)return createModeClient(options);return createLegacyGameSession(options);}
+function createLegacyGameSession({identity,online,local,statistics,sessionLock=work=>work(),updateLock=work=>work()}={}){
 const account=()=>identity.profile();
 let statisticsError=null;
 async function observe(value,owner){if(owner&&owner===account()?.id&&(value?.packet||value)?.view){try{await statistics.record(owner,value?.packet||value);statisticsError=null;}catch(e){statisticsError=e;}}return value;}

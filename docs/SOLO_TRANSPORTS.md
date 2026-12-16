@@ -1,0 +1,92 @@
+# Solo transport modules
+
+New games select one of three modes:
+
+- **Online · invite friends** retains the managed HTTPS adapter.
+- **Solo offline · play against bots** uses the client host and replica over an
+  asynchronous in-process loopback link. It makes no backend/auth/relay requests.
+- **Solo via CLASP · test connection** runs the same client host and replica, with
+  two WebSocket clients exchanging signed frames through `wss://relay.clasp.to`.
+  One human plus two/three bots can therefore test actual relay communication.
+
+## Shared execution
+
+`createSoloModule` composes `createOnlineGameClient`, `createHostAuthority` and
+`createPeerTransport` in both modes. Rules, random-effect resolution, bot planning,
+command IDs, replay, history and receipts follow the same path. Solo starts
+immediately; all other seats are bots. New Solo no longer uses a separate rule
+execution or bot loop in the legacy local client.
+
+`createModeClient` persists the selected module before the first send. A creation
+with an unknown outcome stays assigned to that original transport on reload.
+Pending commands prevent switching to another game/mode; retrying the original
+creation or resuming that same pending game is allowed. All module libraries and
+pending state participate in account/update fences. Saved games resume through
+their original module. No journal is silently moved between transports.
+
+Legacy Solo saves remain readable by `play/local/client.js`, including retired
+experimental policies. Selecting a legacy save keeps its original engine path;
+new ordinary Solo games use loopback. Older prepared-position browser fixtures
+explicitly compose the legacy client because those regressions edit the legacy
+IndexedDB layout. New module integration tests exercise the production router,
+shared execution, persistence and update audit instead.
+
+## Identity and storage
+
+Offline uses the locally available application profile without refreshing OAuth.
+CLASP Solo reuses an injected key identity, or lazily enrolls an Ed25519 key scoped
+to the selected application account when using the default Google profile. It
+pins that key between its two endpoints. The game principal is the key ID;
+the outer account still owns its local library/statistics. Google/Supabase tokens
+are never sent to CLASP. Listing saves, inspecting state and update checks do not
+open WebSockets, load the SDK or enroll keys. The identity provider is still
+independently injectable; replacing the default account UI remains separate work.
+
+The shared-replica databases are `game-shelf-offline-session-v1` and
+`game-shelf-clasp-solo-v1`. Host journals use separate offline/CLASP host databases.
+`game-shelf-play-mode-v1` records the account's selection. The classic worker's
+save audit/cleanup includes both new replica databases: pending moves fence updates,
+and incompatible cleanup targets only the approved game's module. Identity keys,
+compatible games and diagnostic snapshots are preserved.
+
+## CLASP framing and signatures
+
+The adapter loads official `@clasp-to/core` 4.3.2 lazily from jsDelivr, with unpkg
+fallback. Runtime package code is not vendored. It uses live events for frames and
+fresh nonce-matched SET echoes only to verify the relay subscription. Retained
+presence values and short TTL expiration are not used as authentication.
+
+Each runtime connection has a random namespace. Two pinned signed endpoints
+exchange hello/ready messages. Each data frame signs its recipient, directional
+context, receiver-lifetime nonce, sender session, sequence and full RPC payload.
+The receiver verifies its pinned key and a bounded replay window (256 sequences,
+32 sender sessions). Signature work and hello responses are bounded. WebSocket
+reconnects keep replay windows; rebuilding the pair uses a fresh namespace/nonce.
+Large frames are split and bounded reassembly completes before signature checks.
+
+The relay sees signed game/profile traffic: signing is authentication, not
+end-to-end encryption. The host and authoritative journal remain on the device.
+No peer-host failover, Bluetooth implementation, multi-human CLASP admission or
+secure friend directory is introduced by this Solo diagnostic mode.
+
+Connection timing is available in the Solo CLASP sidebar and measures logical
+RPCs including signing, relay transit and host journal work. Animation and bot
+planning occur outside those calls. A single-device Solo run does not establish
+second-device synchronization or relay restart durability.
+
+## Verification
+
+- `npm run test:network` covers loopback save/resume with no network/auth calls,
+  native human/bot turns through the shared journal, signed relay save/reopen,
+  replay/tamper rejection, fragmented delivery and pending-mode fencing.
+- `tests/play/solo-modules.spec.js` exercises actual mode selection, offline reload,
+  signed SDK-double traffic, transport-preserving resume, bot progress, connection
+  measurements and pending/incompatible update safeguards for both stores.
+- `GAME_SHELF_CLASP_SOLO_LIVE=1` opts into `tests/play/clasp-solo-live.spec.js`.
+  Default CI uses deterministic transport doubles; live execution is reported
+  separately and must not be inferred from those checks.
+
+Cloud live-probe note: the initial live browser attempt could not load either SDK
+CDN because this environment's Chromium rejected the proxy certificate with
+`ERR_CERT_AUTHORITY_INVALID`. TLS validation was left enabled. This is separate
+from the deterministic adapter tests and is not a successful public-relay result.

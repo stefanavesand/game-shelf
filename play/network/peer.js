@@ -3,7 +3,7 @@ import {canonical,clone,invariant,RelayError,text} from '../relay/protocol.js';
 // Link contract: send(peerId, payload), subscribe(({from,payload}) => ...).
 // `from` MUST be authenticated by the link, never copied from an unsigned payload.
 // CLASP/Bluetooth framing, signing, fragmentation and reconnection belong to the link.
-export function createPeerTransport({link,principalId,hostId,timeoutMs=10000,id=()=>crypto.randomUUID(),requiresInternet=false}={}){
+export function createPeerTransport({link,principalId,hostId,timeoutMs=10000,id=()=>crypto.randomUUID(),requiresInternet=false,onTiming=null,clock=()=>performance.now()}={}){
  invariant(link?.authenticated===true&&link?.send&&link?.subscribe&&text(principalId)&&text(hostId),'INVALID_LINK','An authenticated peer link is required.');
  const pending=new Map();let closed=false;
  const unsubscribe=link.subscribe(({from,payload:p})=>{
@@ -17,11 +17,11 @@ export function createPeerTransport({link,principalId,hostId,timeoutMs=10000,id=
   request(body,principal){
    invariant(!closed,'TRANSPORT_CLOSED','The peer transport is closed.');invariant(principal===principalId,'AUTH_REQUIRED','The original player identity is required.');
    canonical(body);invariant(new TextEncoder().encode(canonical(body)).length<=16384,'PAYLOAD_TOO_LARGE','Request exceeds 16 KiB.');
-   const requestId=id();return new Promise((resolve,reject)=>{
+   const requestId=id(),started=clock();let ok=false;return new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>{pending.delete(requestId);reject(new RelayError('NETWORK_UNAVAILABLE','The host did not confirm delivery. Retry the original request.',{retryable:true}));},timeoutMs);
     pending.set(requestId,{resolve,reject,timer});
     Promise.resolve().then(()=>link.send(hostId,{schema:'game-shelf/rpc/1',kind:'request',id:requestId,to:hostId,body:clone(body)})).catch(()=>{const entry=pending.get(requestId);if(entry){pending.delete(requestId);clearTimeout(timer);reject(new RelayError('NETWORK_UNAVAILABLE','Connection interrupted. Retry the original request.',{retryable:true}));}});
-   });
+   }).then(packet=>{ok=true;return packet;}).finally(()=>{if(onTiming)try{onTiming({op:body.op,ms:Math.round(Math.max(0,clock()-started)),ok,status:0});}catch{/* Diagnostics do not change delivery. */}});
   },
   close(){closed=true;unsubscribe();for(const p of pending.values()){clearTimeout(p.timer);p.reject(new RelayError('NETWORK_UNAVAILABLE','Transport closed. Original requests are preserved.',{retryable:true}));}pending.clear();}
  };

@@ -1,4 +1,4 @@
-import {test,expect} from './account-fixture.js';
+import {test,expect} from './legacy-solo-fixture.js';
 test('incompatible games prompt immediately, can be kept without locking Home, and cleanup preserves compatible saves',async({browser})=>{
  const context=await browser.newContext();await context.route(/^https:\/\//,r=>r.abort());try{
  const page=await context.newPage();await page.goto('/game-shelf/play/#home');await expect(page.getByRole('button',{name:'New game',exact:true})).toBeEnabled();

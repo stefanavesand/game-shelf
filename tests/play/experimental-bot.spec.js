@@ -76,7 +76,7 @@ test('new games offer only Easy, Normal and Hard', async ({page}) => {
   await page.getByRole('button', {name: 'New game', exact: true}).click();
   const mode = page.getByLabel('Play mode', {exact: true});
   const level = page.getByLabel('Bot level', {exact: true});
-  expect(await mode.locator('option').evaluateAll(options => options.map(option => option.value))).toEqual(['friends', 'solo']);
+  expect(await mode.locator('option').evaluateAll(options => options.map(option => option.value))).toEqual(['friends', 'solo', 'solo-clasp']);
   await expect(level.locator('option')).toHaveText(['Easy', 'Normal', 'Hard']);
   await mode.selectOption('solo');
   await expect(level.locator('option')).toHaveText(['Easy', 'Normal', 'Hard']);

@@ -92,7 +92,9 @@ requires an explicit migration. Never clear an outbox to switch adapters.
 
 ## Limits and next integration steps
 
-- CLASP and native Bluetooth links are not wired into the production UI yet.
+- New Solo uses loopback; Solo via CLASP is available as a diagnostic play mode.
+  See [Solo modules](SOLO_TRANSPORTS.md). Multi-human CLASP and native Bluetooth
+  admission remain follow-ups.
 - There is one active authority per host identity/journal. While it is unavailable,
   peers pause and keep pending work. No election, failover or split-brain recovery.
 - The host journal must be restored before resuming after loss of host storage.

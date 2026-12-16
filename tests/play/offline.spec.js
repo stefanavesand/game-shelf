@@ -1,4 +1,4 @@
-import {test,expect} from './account-fixture.js';
+import {test,expect} from './legacy-solo-fixture.js';
 const root='/game-shelf/play/';
 test('previously signed-in solo starts with an expired token, plays, and fully reloads from the verified offline cache',async({browser})=>{
  const context=await browser.newContext();let external=0;await context.route(/^https:\/\//,route=>{external++;return route.abort();});

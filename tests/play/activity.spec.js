@@ -1,4 +1,4 @@
-import {test,expect} from './account-fixture.js';
+import {test,expect} from './legacy-solo-fixture.js';
 import {service} from './mock-service.js';
 test('activity action stays visible, six hand tiles and selected player scores are reachable',async({browser})=>{
  const context=await browser.newContext({viewport:{width:390,height:664}}),backend=service({phase:'main'});await backend.attach(context,'alice',{legacy:true});

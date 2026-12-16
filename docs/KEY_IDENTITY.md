@@ -2,7 +2,8 @@
 
 This change adds an opt-in identity provider and signing primitives on top of the
 transport/identity boundary. The deployed composition still uses Google and HTTPS.
-It does not yet enable CLASP authentication or change the sign-in screen.
+The sign-in screen is unchanged. [Solo via CLASP](SOLO_TRANSPORTS.md) now uses
+a separate scoped key to authenticate its two diagnostic endpoints.
 
 ## Identity provider
 
@@ -74,13 +75,15 @@ responses can consume a nonce only once, and expiry is rechecked after async
 signature verification. Pending challenge count and signed message size are
 bounded. Clear/cancel checks on disconnect or context changes.
 
-These are primitives, not an authenticated link implementation. A CLASP/Bluetooth
-adapter must exchange challenges, route the signed response to `accept`, and only
-then deliver the verified `{ from, payload }` to the peer transport. It must not
+These primitives are also used by the signed duplex link in
+[the Solo transport module](SOLO_TRANSPORTS.md). A CLASP/Bluetooth
+adapter must verify a fresh receiver challenge before delivering authenticated
+traffic. Standalone contact checks use `accept`; the Solo duplex adapter binds
+data to a receiver-lifetime nonce and a sequence replay window. It must not
 set `authenticated: true` merely because an unverified envelope claims a sender.
-Using one challenge per application response adds exchange overhead; a reusable
-session handshake with sequence/replay windows can later amortize this while
-retaining fresh receiver binding. No wall-clock timestamp substitute is safe.
+Using one challenge per application response adds exchange overhead; the Solo
+adapter amortizes this with a signed session handshake and sequence/replay windows
+while retaining fresh receiver binding. No wall-clock timestamp substitute is safe.
 
 Signatures provide authenticity, not encryption. A public relay can still observe
 traffic or drop/replay packets; the app ignores replayed contact responses. Relay
