@@ -1,0 +1,9 @@
+{
+  "package": "@clasp-to/core",
+  "version": "4.3.2",
+  "source": "https://cdn.jsdelivr.net/npm/@clasp-to/core@4.3.2/dist/index.global.js",
+  "upstreamSha256": "3f71c481879f9570e13b16cd6f436094538df683f40e23406cb14ede250176d5",
+  "distributedSha256": "b548c4d7795182b60581bf577bc1848c86c5b4dded9e93e7361d871bdee9f327",
+  "integrity": "sha384-nzzVO5Ft3B28pOyQ1NgZncooOyB8Jz5l403NOuyfF5H+1Pp5jRLhNv/hoVuaISSF",
+  "modifications": "Prepended upstream CLASP MIT and MessagePack ISC notices; runtime code unchanged."
+}

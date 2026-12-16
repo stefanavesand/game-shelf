@@ -16,11 +16,15 @@ play/catan/rules/bot.js retains the full catan-ai MIT notice for the settlement-
 
 The optional Solo Planner worker also ships the frozen heuristic under `play/bots/policies/baselines/heuristic-1.1.0.js`, retaining its complete MIT notice. Import paths are rewritten during the build; the original experimental planner/trade modules do not add third-party dependencies. See [planner runtime provenance](SOURCE_PROVENANCE.md#opt-in-pwa-planner-runtime).
 
-## Optional CLASP Solo SDK
+## CLASP transport SDK
 
-Solo via CLASP loads the official `@clasp-to/core` package, pinned to 4.3.2,
-from jsDelivr or unpkg. Package metadata identifies the author as LumenCanvas
-and license as MIT; verified against the [pinned package metadata](https://cdn.jsdelivr.net/npm/@clasp-to/core@4.3.2/package.json).
-The SDK is not vendored in this repository or offline package. Its distribution
-retains its own upstream notices. The loopback, signed-link, framing and Solo
-composition adapters in this repository are original implementation code.
+The app vendors the official `@clasp-to/core` 4.3.2 browser bundle, served locally
+and included in the verified offline cache. Copyright (c) 2024 LumenCanvas,
+MIT license; full notice in [licenses/clasp-MIT.txt](licenses/clasp-MIT.txt).
+The bundled MessagePack dependency's ISC notice is retained in
+[licenses/msgpack-ISC.txt](licenses/msgpack-ISC.txt). Both notices are prepended
+to the distributed JavaScript. Runtime code is otherwise unchanged.
+
+The upstream URL, SHA-256, distributed SHA-256 and SRI are recorded in
+[SDK provenance](docs/provenance/CLASP_SDK.json). The transport/framing adapters
+are original implementation code.

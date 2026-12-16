@@ -51,8 +51,9 @@ compatible games and diagnostic snapshots are preserved.
 
 ## CLASP framing and signatures
 
-The adapter loads official `@clasp-to/core` 4.3.2 lazily from jsDelivr, with unpkg
-fallback. Runtime package code is not vendored. It uses live events for frames and
+The adapter loads the vendored official `@clasp-to/core` 4.3.2 bundle from the
+app origin. It is included in the verified offline package with license notices
+and SRI; there is no runtime CDN request. It uses live events for frames and
 fresh nonce-matched SET echoes only to verify the relay subscription. Retained
 presence values and short TTL expiration are not used as authentication.
 
@@ -90,3 +91,35 @@ Cloud live-probe note: the initial live browser attempt could not load either SD
 CDN because this environment's Chromium rejected the proxy certificate with
 `ERR_CERT_AUTHORITY_INVALID`. TLS validation was left enabled. This is separate
 from the deterministic adapter tests and is not a successful public-relay result.
+
+## Shared startup performance
+
+Solo via CLASP remains a diagnostic of the multiplayer path. No Solo-only
+verification bypass, local RPC shortcut or alternative startup algorithm is used.
+The shared game client now configures a missing lobby during the same locked
+catch-up, and starting a not-yet-started game uses begin's existing catch-up
+instead of a second redundant sync. Already-started games still synchronize.
+Peer verification messages, receipt persistence and conflict recovery are unchanged.
+
+The generic signed link learns the initiator's return nonce from its signed HELLO
+only after data for the responder's fresh nonce proves receipt of READY. Matching
+sender sessions and replay checks are required. HELLO alone cannot authenticate
+the reverse path. Two distinct identities now need one HELLO/READY exchange;
+older peers still work through the existing reverse-handshake fallback.
+
+An instrumented in-memory relay with 75 ms per delivery measured startup at
+10 logical requests / 4 handshake frames before, and 7 requests / 2 handshake
+frames after. Simulated startup was about 2.1 s versus 1.4 s, excluding SDK download
+and real network/device effects. Idle reads, ordinary move RPCs and peer
+verification remain unchanged. No live performance claim is made.
+
+Client-host adapters explicitly advertise `atomicAdmission`: profile naming and
+room creation/join commit together with one duplicate-safe receipt. The shared
+client persists this capability with each admission intent, so retries retain the
+original request even across upgrades. Adapters without this capability, including
+managed HTTPS, retain separate profile admission and use 8 startup requests after
+the shared read optimization. Invalid invitations cannot update a profile.
+
+The SDK is now served and cached locally with pinned integrity and license notices,
+removing the CDN dependency from startup. Public-relay availability and performance
+still require a live two-device test.

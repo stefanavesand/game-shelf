@@ -3,7 +3,7 @@ import {canonical,clone,invariant,RelayError,text} from '../relay/protocol.js';
 // Link contract: send(peerId, payload), subscribe(({from,payload}) => ...).
 // `from` MUST be authenticated by the link, never copied from an unsigned payload.
 // CLASP/Bluetooth framing, signing, fragmentation and reconnection belong to the link.
-export function createPeerTransport({link,principalId,hostId,timeoutMs=10000,id=()=>crypto.randomUUID(),requiresInternet=false,onTiming=null,clock=()=>performance.now()}={}){
+export function createPeerTransport({link,principalId,hostId,timeoutMs=10000,id=()=>crypto.randomUUID(),requiresInternet=false,atomicAdmission=false,onTiming=null,clock=()=>performance.now()}={}){
  invariant(link?.authenticated===true&&link?.send&&link?.subscribe&&text(principalId)&&text(hostId),'INVALID_LINK','An authenticated peer link is required.');
  const pending=new Map();let closed=false;
  const unsubscribe=link.subscribe(({from,payload:p})=>{
@@ -13,7 +13,7 @@ export function createPeerTransport({link,principalId,hostId,timeoutMs=10000,id=
  });
  return {
   storageNamespace:'game-shelf-peer-v1:'+hostId,
-  capabilities:{requiresInternet,updates:'request',pollIntervalMs:1000,authority:'client-host',durableReceipts:'host-device'},
+  capabilities:{requiresInternet,updates:'request',pollIntervalMs:1000,authority:'client-host',atomicAdmission,durableReceipts:'host-device'},
   request(body,principal){
    invariant(!closed,'TRANSPORT_CLOSED','The peer transport is closed.');invariant(principal===principalId,'AUTH_REQUIRED','The original player identity is required.');
    canonical(body);invariant(new TextEncoder().encode(canonical(body)).length<=16384,'PAYLOAD_TOO_LARGE','Request exceeds 16 KiB.');

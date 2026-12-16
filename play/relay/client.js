@@ -105,6 +105,7 @@ export function createRelayClient({principalId,channelId,creatorId,members,modul
     state:()=>locked(load),
     sync:()=>locked(syncWork),
     configure:config=>submit(record=>{invariant(principalId===creatorId&&!record.game&&!record.lobby,'NOT_CREATOR','Only the creator may configure this lobby.');return configureMessage(module,config);}),
+    ensureConfigured:config=>submit(record=>{invariant(principalId===creatorId,'NOT_CREATOR','Only the creator may configure this lobby.');return record.game||record.lobby?null:configureMessage(module,config);}),
     begin:config=>submit(async record=>{invariant(principalId===creatorId&&!record.game,'NOT_CREATOR','Only the creator may start this game.');return beginMessage(module,config,id());}),
     command:(command,effects={},expected={})=>submit(record=>{
       invariant((expected.revision===undefined||expected.revision===record.game?.revision)&&(expected.hash===undefined||expected.hash===record.game?.hash),'STALE_GAME','The game changed. Review your action again.');

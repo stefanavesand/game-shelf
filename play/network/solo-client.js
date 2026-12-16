@@ -15,7 +15,7 @@ import {PlayError} from '../core/errors.js';
 // listing/inspecting saves and update checks do not connect to CLASP or create keys.
 export function createSoloModule({identity,kind='offline',locks=globalThis.navigator?.locks,store=createRelayStore({name:kind==='offline'?'game-shelf-offline-session-v1':'game-shelf-clasp-solo-v1'}),hostStore=createRelayStore({name:kind==='offline'?'game-shelf-offline-host-v1':'game-shelf-clasp-host-v1'}),rawFactory=createClaspRawPair,keyFactory=options=>createKeyIdentityProvider(options),...gameOptions}={}){
  let cached=null;
- const capabilities={requiresInternet:kind==='clasp',pollIntervalMs:2500,updates:'request',commandReturnsCurrentState:true};
+ const capabilities={requiresInternet:kind==='clasp',pollIntervalMs:2500,updates:'request',atomicAdmission:true,commandReturnsCurrentState:true};
  async function binding(create=false){
   const owner=identity.profile();if(!owner)return null;
   if(cached?.owner!==owner.id){cached?.close();cached=null;}
@@ -45,7 +45,7 @@ export function createSoloModule({identity,kind='offline',locks=globalThis.navig
      }
      if(identity.profile()?.id!==owner.id){pair.close();throw new PlayError('AUTH_CHANGED','The original player identity is required.');}
      connection=pair;const authority=createHostAuthority({hostId:principalId,store:hostStore,locks});serving=serveHost({link:pair.host,hostId:principalId,authority});
-     peerTransport=createPeerTransport({link:pair.client,principalId,hostId:principalId,requiresInternet:kind==='clasp',onTiming:kind==='clasp'?recordRelayTiming:null,timeoutMs:kind==='clasp'?20000:10000});return peerTransport;
+     peerTransport=createPeerTransport({link:pair.client,principalId,hostId:principalId,requiresInternet:kind==='clasp',atomicAdmission:true,onTiming:kind==='clasp'?recordRelayTiming:null,timeoutMs:kind==='clasp'?20000:10000});return peerTransport;
     })();try{return await opening;}finally{opening=null;}
    }
    const transport={capabilities,request:async(body,p)=>{if(identity.profile()?.id!==owner.id)throw new PlayError('AUTH_CHANGED','The original player identity is required.');return (await connect()).request(body,p);}};

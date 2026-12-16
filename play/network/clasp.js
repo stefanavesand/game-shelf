@@ -1,15 +1,19 @@
 import {RelayError,invariant} from '../relay/protocol.js';
 const VERSION='4.3.2',MAX_CHARS=1024*1024,CHUNK=4000;
+const INTEGRITY="sha384-nzzVO5Ft3B28pOyQ1NgZncooOyB8Jz5l403NOuyfF5H+1Pp5jRLhNv/hoVuaISSF";
 let loading;
+// Served and cached with the tested app package; no runtime CDN dependency.
 export async function loadClasp(){
  if(globalThis.CLASP?.Clasp)return globalThis.CLASP.Clasp;
- if(!loading)loading=(async()=>{
-  for(const origin of ['https://cdn.jsdelivr.net/npm','https://unpkg.com'])try{
-   await new Promise((resolve,reject)=>{const script=document.createElement('script'),timer=setTimeout(()=>{script.remove();reject(Error('SDK timeout'));},7000);script.src=`${origin}/@clasp-to/core@${VERSION}/dist/index.global.js`;script.crossOrigin='anonymous';script.onload=()=>{clearTimeout(timer);resolve();};script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('SDK unavailable'));};document.head.appendChild(script);});
-   if(globalThis.CLASP?.Clasp)return globalThis.CLASP.Clasp;
-  }catch{}
-  throw new RelayError('NETWORK_UNAVAILABLE','CLASP could not be loaded. Reconnect and try again.',{retryable:true,retryAfterMs:5000});
- })();try{return await loading;}catch(error){loading=null;throw error;}
+ if(!loading)loading=new Promise((resolve,reject)=>{
+  const script=document.createElement('script'),timer=setTimeout(()=>{script.remove();reject(new RelayError('NETWORK_UNAVAILABLE','The packaged CLASP SDK could not be loaded. Reconnect to repair the app cache.',{retryable:true,retryAfterMs:5000}));},7000);
+  script.src=new URL('../vendor/clasp-core-'+VERSION+'.global.js',import.meta.url).href;
+  script.integrity=INTEGRITY;
+  script.onload=()=>{clearTimeout(timer);if(globalThis.CLASP?.Clasp)resolve(globalThis.CLASP.Clasp);else{script.remove();reject(new RelayError('UNSUPPORTED_PROTOCOL','The packaged CLASP SDK is invalid.'));}};
+  script.onerror=()=>{clearTimeout(timer);script.remove();reject(new RelayError('NETWORK_UNAVAILABLE','The packaged CLASP SDK could not be verified. Reconnect to repair the app cache.',{retryable:true,retryAfterMs:5000}));};
+  document.head.appendChild(script);
+ });
+ try{return await loading;}catch(error){loading=null;throw error;}
 }
 // Live events only: retained state/TTL never decide presence or delivery.
 export async function createClaspRawPair({Clasp,endpoint='wss://relay.clasp.to',id=()=>crypto.randomUUID(),timeoutMs=8000}={}){

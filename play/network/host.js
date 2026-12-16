@@ -15,7 +15,7 @@ export function createHostAuthority({hostId,store,locks=globalThis.navigator?.lo
    const own=(object,k)=>Object.hasOwn(object,k)?object[k]:null;
    const roomFor=()=>{const room=own(state.channels,body.channelId);invariant(room&&room.members.includes(principal),'channel_unavailable','This channel is unavailable.');return room;};
    const view=room=>({channelId:room.channelId,creatorId:room.creatorId,inviteToken:room.inviteToken,members:room.members.map(playerId=>({playerId,displayName:own(state.profiles,playerId)||'Player'})),latestSequence:room.messages.length});
-   if(body.op==='capabilities')return packet({protocolVersions:[1],authority:'client-host',durability:'host-device'});
+   if(body.op==='capabilities')return packet({protocolVersions:[1],authority:'client-host',atomicAdmission:true,durability:'host-device'});
    if(body.op==='channel.read')return packet(view(roomFor()));
    if(body.op==='profile.get')return packet({playerId:principal,displayName:own(state.profiles,principal)||'Player'});
    if(body.op==='message.list'){
@@ -28,15 +28,18 @@ export function createHostAuthority({hostId,store,locks=globalThis.navigator?.lo
    const {requestId:ignored,...semantic}=body,receiptKey=JSON.stringify([principal,body.mutationId]),fingerprint=canonical(semantic),prior=own(state.receipts,receiptKey);
    if(prior){invariant(prior.fingerprint===fingerprint,'mutation_id_conflict','The original request ID has a different body.');return {...clone(prior.packet),receipt:{...prior.packet.receipt,duplicate:true}};}
    let result,seq;
+   const admissionProfile=['channel.create','channel.join'].includes(body.op)&&Object.hasOwn(body,'displayName');
+   if(admissionProfile)invariant(typeof body.displayName==='string'&&body.displayName.trim().length>0&&body.displayName.length<=30,'INVALID_PROFILE','Invalid player name.');
+   const profileOnAdmission=()=>{if(admissionProfile)Object.defineProperty(state.profiles,principal,{value:body.displayName.trim(),enumerable:true,writable:true,configurable:true});};
    if(body.op==='profile.set'){
     invariant(typeof body.displayName==='string'&&body.displayName.trim().length>0&&body.displayName.length<=30,'INVALID_PROFILE','Invalid player name.');
     Object.defineProperty(state.profiles,principal,{value:body.displayName.trim(),enumerable:true,writable:true,configurable:true});result={playerId:principal,displayName:body.displayName.trim()};
    }else if(body.op==='channel.create'){
     invariant(principal===hostId,'NOT_HOST','Create this channel on its host device.');const channelId=id(),inviteToken=id();invariant(!own(state.channels,channelId),'INVALID_CHANNEL','Channel ID collision.');
-    const room={channelId,inviteToken,creatorId:hostId,members:[hostId],messages:[]};Object.defineProperty(state.channels,channelId,{value:room,enumerable:true,writable:true,configurable:true});result=view(room);
+    profileOnAdmission();const room={channelId,inviteToken,creatorId:hostId,members:[hostId],messages:[]};Object.defineProperty(state.channels,channelId,{value:room,enumerable:true,writable:true,configurable:true});result=view(room);
    }else if(body.op==='channel.join'){
     const room=Object.values(state.channels).find(r=>r.inviteToken===body.inviteToken);invariant(room,'channel_unavailable','This invitation is unavailable.');
-    if(!room.members.includes(principal))room.members.push(principal);result=view(room);
+    profileOnAdmission();if(!room.members.includes(principal))room.members.push(principal);result=view(room);
    }else{
     const room=roomFor();invariant(body.expectedSequence===room.messages.length,'sequence_conflict','The journal advanced. Synchronize before retrying.');
     invariant(text(body.message?.schema)&&text(body.message?.type),'INVALID_MESSAGE','Invalid message envelope.');

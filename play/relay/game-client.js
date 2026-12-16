@@ -34,8 +34,8 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
  const lobby=index=>createRelayLobby({principalId:index.principalId,store,transport,locks,id:()=>index.intent.ids[index.intent.stage],now:()=>index.intent.createdAt});
  async function enter(index){
   const intent=index.intent,l=lobby(index);
-  if(intent.stage==='profile'){await l.mutate('profile.set',{displayName:intent.args.name||'Player'});intent.stage='channel';await save(index);}
-  const result=await l.mutate(intent.op==='create'?'channel.create':'channel.join',intent.op==='create'?{}:{inviteToken:intent.args.inviteToken});
+  if(intent.stage==='profile'){if(!intent.atomicAdmission)await l.mutate('profile.set',{displayName:intent.args.name||'Player'});intent.stage='channel';await save(index);}
+  const result=await l.mutate(intent.op==='create'?'channel.create':'channel.join',{...(intent.op==='create'?{}:{inviteToken:intent.args.inviteToken}),...(intent.atomicAdmission?{displayName:intent.args.name||'Player'}:{})});
   index.current=result.channelId;index.rooms[result.channelId]={lastPlayedAt:now(),inviteToken:result.inviteToken||intent.args.inviteToken,botLevel:intent.args.botLevel||'standard',friendlyRobber:intent.args.friendlyRobber??true,playerCount:intent.args.playerCount??3,seed:intent.lobbySeed??null,scenario:intent.lobbyScenario||null,manualStart:intent.op==='create',playMode:intent.args.mode||'friends',...(intent.hardModel?{hardModel:intent.hardModel}:{}),soloRelay:intent.args.mode==='solo-relay'};index.intent=null;await save(index);return index;
  }
  async function binding(index,network){
@@ -57,7 +57,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
  }
  async function start(index,replica,room){
   if(room.creatorId!==index.principalId)throw new PlayError('NOT_CREATOR','Only the host can start this game.');
-  let record=await replica.sync();if(record.game)return record;
+  let record=await replica.state();if(record.game)return replica.sync();
   const options=record.lobby||{playerCount:room.playerCount||3,level:room.botLevel||'standard',seed:room.seed||newSeed(),friendlyRobber:room.friendlyRobber??false,...(room.scenario?{scenario:room.scenario}:{})};
   const humans=orderedMembers(room).slice(0,options.playerCount).map((m,i)=>({id:m.playerId,name:m.displayName||`Player ${i+1}`}));
   try{return await replica.begin(catanConfig(humans,{...options,diceMode:'host-random-v1'}));}catch(error){if(error.code!=='NOT_CREATOR')throw error;record=await replica.sync();if(!record.game)throw error;return record;}
@@ -73,7 +73,14 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
   delete room.pendingRoadPlan;await save(index);
  }
  async function progress(index,replica,room,record,options={}){
-  if(!record){const before=(await replica.state()).game?.revision;record=await replica.sync();await settleRoadPlan(index,room,record);if(record.game&&record.game.revision!==before)return packet(index,room,record);}
+  if(!record){
+   const before=await replica.state();
+   if(!before.game&&!before.lobby&&room.creatorId===index.principalId&&room.manualStart){
+    // ensureConfigured performs the same catch-up as sync, under the replica lock.
+    record=await replica.ensureConfigured({playerCount:room.playerCount||3,level:room.botLevel||'standard',seed:room.seed||newSeed(),friendlyRobber:room.friendlyRobber??false,...(room.scenario?{scenario:room.scenario}:{})});
+   }else record=await replica.sync();
+   await settleRoadPlan(index,room,record);if(record.game&&record.game.revision!==before.game?.revision)return packet(index,room,record);
+  }
   else await settleRoadPlan(index,room,record);
   if(!record.game&&room.creatorId===index.principalId){
    if(room.manualStart&&!record.lobby)record=await replica.configure({playerCount:room.playerCount||3,level:room.botLevel||'standard',seed:room.seed||newSeed(),friendlyRobber:room.friendlyRobber??false,...(room.scenario?{scenario:room.scenario}:{})});
@@ -120,7 +127,7 @@ export function createOnlineGameClient({locks=globalThis.navigator?.locks,planne
   async execute(op,args={},options={}){try{
    principal=(await auth.identity()).user.id;let index=await read(principal);
    if(op==='create'||op==='join'){
-    if(!index.intent){const scenario=op==='create'?makeScenario(args.scenario||'classic'):undefined;if(op==='create')module.validateLobby({playerCount:args.playerCount??3,level:args.botLevel||'standard',seed:1,scenario,friendlyRobber:args.friendlyRobber??true});index.intent={op,args,...(op==='create'&&args.botLevel==='hard'?{hardModel:isIslandScenario(scenario?.id)?ISLAND_HARD_MODEL:ROAD_PLAN_MODEL}:{}),lobbyScenario:scenario||null,lobbySeed:op==='create'?newSeed():null,createdAt:Date.now(),stage:'profile',ids:{profile:id(),channel:id()}};await save(index);}index=await enter(index);return refresh(options);
+    if(!index.intent){const scenario=op==='create'?makeScenario(args.scenario||'classic'):undefined;if(op==='create')module.validateLobby({playerCount:args.playerCount??3,level:args.botLevel||'standard',seed:1,scenario,friendlyRobber:args.friendlyRobber??true});index.intent={op,args,atomicAdmission:transport.capabilities?.atomicAdmission===true,...(op==='create'&&args.botLevel==='hard'?{hardModel:isIslandScenario(scenario?.id)?ISLAND_HARD_MODEL:ROAD_PLAN_MODEL}:{}),lobbyScenario:scenario||null,lobbySeed:op==='create'?newSeed():null,createdAt:Date.now(),stage:'profile',ids:{profile:id(),channel:id()}};await save(index);}index=await enter(index);return refresh(options);
    }
    if(!op)return refresh(options);if(args.roomId!==index.current)throw new PlayError('ROOM_SWITCH','The selected game changed.');const bound=await binding(index,true);if(!bound)throw new PlayError('PROTOCOL_ERROR','Choose a game.');
    if(op==='start'){const record=await start(index,bound.replica,bound.room);bound.room.lastPlayedAt=now();await save(index);return progress(index,bound.replica,bound.room,record,options);}
