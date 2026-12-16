@@ -76,3 +76,14 @@ test('the complete planner worker and fixed profile are offline and match experi
  assert.match(await readFile(new URL('play/bots/policies/baselines/heuristic-1.1.0.js',dist),'utf8'),/MIT License/);
  for(const f of fixtures){let memory=null;for(let i=0;i<2;i++){const a=source(structuredClone(f.view),profile.parameters,0,memory),b=packaged(structuredClone(f.view),profile.parameters,0,memory);assert.deepEqual(b,a,f.id);memory=JSON.parse(JSON.stringify(a.memory));}}
 });
+
+test('CLASP SDK is pinned, licensed and included in the offline package',async()=>{
+ const provenance=JSON.parse(await readFile(new URL('docs/provenance/CLASP_SDK.json',root),'utf8')),name='play/vendor/clasp-core-4.3.2.global.js';
+ const bytes=await readFile(new URL(name,dist)),code=bytes.toString(),loader=await readFile(new URL('play/network/clasp.js',dist),'utf8');
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),provenance.distributedSha256);
+ assert.equal('sha384-'+createHash('sha384').update(bytes).digest('base64'),provenance.integrity);
+ assert.equal(createHash('sha256').update(code.slice(code.indexOf('*/\n')+3)).digest('hex'),provenance.upstreamSha256);
+ assert(code.includes('Copyright (c) 2024 LumenCanvas'));assert(code.includes('Copyright 2019 The MessagePack Community.'));
+ assert(loader.includes(provenance.integrity));assert(!loader.includes('cdn.jsdelivr.net'));assert(!loader.includes('unpkg.com'));
+ const script=await readFile(new URL('play/offline-assets.js',dist),'utf8');assert(script.includes(name));
+});

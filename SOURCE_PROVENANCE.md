@@ -207,3 +207,12 @@ Original client replay/refactoring and safety regressions reuse the existing ses
 The opt-in browser policy uses an original JavaScript evaluator and dense weights converted from the repository's trained ONNX candidate at `87b59e3`. It shares the browser-safe feature source with that training lab. The binary conversion and reproduction instructions are recorded in [the Experimental Solo bot notes](docs/EXPERIMENTAL_SOLO_BOT.md). The browser tests use the synthetic authorized observations from the same model bundle.
 
 The Model v2 mixed Solo release uses the repository's original goal-conditioned imitation ONNX at `a455393`. The browser weight binary has SHA-256 `f4f233e0f68a336be339969d7c16b4062dbe5768fbdf2ae72b38d173a8781737`. The test fixtures are synthetic authorized views from the same export. See [the release comparison and conversion command](docs/EXPERIMENTAL_SOLO_BOT.md#model-v2-in-mixed-solo).
+
+## Packaged CLASP transport SDK
+
+`play/vendor/clasp-core-4.3.2.global.js` is the official pinned browser bundle
+from jsDelivr. Only a license header was added; the original body is checked by
+hash against [the provenance record](docs/provenance/CLASP_SDK.json). The upstream
+CLASP MIT and MessagePack ISC notices are retained in the header and licenses/.
+The package is served from the app origin and cached by the PWA; no CDN code is
+loaded during play. This replaces the earlier runtime CDN loader.
