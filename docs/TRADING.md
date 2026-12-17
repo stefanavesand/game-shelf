@@ -51,3 +51,14 @@ Local evidence for 0.2.2: 33 targeted trade/update browser scenarios passed, inc
 ## Consecutive unavailable offers (2026-11-05)
 
 The UI automatically declines incoming offers that the local hand cannot fulfill, including a new unavailable offer produced immediately by bot progression after the previous decline. A bounded loop stops on a failed response or repeated offer ID, preserving normal delivery recovery. Affordable offers still open the Accept/Decline dialog. If an unavailable offer remains after this bounded work, the action panel says that a trade is being resolved and provides Continue game to retry, rather than hiding every route forward behind an offer headline. Tests distinguish consecutive unavailable offers from an affordable next offer and cover failure/repetition/loop bounds; the browser regression uses two prepared legal offers and the actual local session.
+
+## Bot response pacing
+
+The shared foreground scheduler reserves trade response time only for pending
+human recipients. Bot-only offers, and human offers addressed only to bots, receive
+bot responses without an artificial trade delay. When the last human declines,
+remaining bots respond immediately; an exhausted bot offer is cancelled without
+waiting for its old deadline. An uninvolved human or the human who sent an offer
+does not create a response wait. Pending human recipients retain their existing
+head start and offer deadline, including after reload. The same scheduler applies
+to offline, CLASP and managed games; transport round trips still take real time.
