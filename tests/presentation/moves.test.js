@@ -44,22 +44,30 @@ test('the approved short gap cannot truncate long rolls, flights or piece moves'
  let time=0;const pacer=createMovePacer({now:()=>time}),p={ok:true,roomId:'long',revision:1,view:{history:[{message:'build settlement'}]},botWorkPending:true};pacer.observe(p);time=300;assert.equal(pacer.takeBudget(p),0);time=2949;assert.equal(pacer.takeBudget(p),0);time=2950;assert.equal(pacer.takeBudget(p),1);
 });
 
-test('bots draw independent response times and offers expire after five seconds',()=>{
- let time=0,draws=0;const store=new Map(),storage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
+test('bot-only offers respond immediately and cancel without an idle deadline, including after reload',()=>{
+ let time=0;const store=new Map(),storage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
  const seats=[{id:'one',kind:'bot'},{id:'two',kind:'bot'},{id:'three',kind:'bot'},{id:'human',kind:'human'}];
  const packet={ok:true,roomId:'trade',revision:1,botTradeCoordinator:true,botWorkPending:true,view:{seats,
   offer:{id:'offer',from:'three',recipients:['one','two'],responses:{}},history:[]}};
- const pacer=createMovePacer({now:()=>time,random:()=>[1,0][draws++],storage});
- assert.equal(pacer.takeTrade(packet),null);
- time=2500;assert.deepEqual(pacer.takeTrade(packet),{tradeActor:'two',tradeOfferId:'offer'});
- packet.revision++;packet.view.offer.responses.two='declined';
+ const pacer=createMovePacer({now:()=>time,random:()=>0,storage});
+ assert.equal(pacer.remaining(packet),0);assert.deepEqual(pacer.takeTrade(packet),{tradeActor:'one',tradeOfferId:'offer'});
+ packet.revision++;packet.view.offer.responses.one='declined';
  const resumed=createMovePacer({now:()=>time,random:()=>assert.fail('Offer timing should persist'),storage});
- assert.equal(resumed.remaining(packet),2250);assert.equal(draws,2);
- time=4750;assert.deepEqual(resumed.takeTrade(packet),{tradeActor:'one',tradeOfferId:'offer'});
- packet.revision++;packet.view.offer.responses.one='declined';packet.botWorkPending=false;
- time=4999;assert.equal(resumed.takeTrade(packet),null);assert.equal(resumed.hasTradeWork(packet),true);
- time=5000;assert.deepEqual(resumed.takeTrade(packet),{expireOfferId:'offer'});
+ assert.equal(resumed.remaining(packet),0);assert.deepEqual(resumed.takeTrade(packet),{tradeActor:'two',tradeOfferId:'offer'});
+ packet.revision++;packet.view.offer.responses.two='declined';
+ assert.deepEqual(resumed.takeTrade(packet),{expireOfferId:'offer'});
  packet.view.offer=null;assert.equal(resumed.hasTradeWork(packet),false);
+});
+test('a human response releases waiting bots immediately; a human sender alone needs no head start',()=>{
+ let time=0;const pacer=createMovePacer({now:()=>time,random:()=>1,storage:null});
+ const seats=[{id:'bot',kind:'bot'},{id:'other',kind:'bot'},{id:'human',kind:'human'}];
+ const p={ok:true,roomId:'trade',revision:1,botTradeCoordinator:true,view:{seats,offer:{id:'a',from:'bot',recipients:['human','other'],responses:{}},history:[]}};
+ assert.equal(pacer.takeTrade(p),null);time=100;p.revision++;p.view.offer.responses.human='declined';
+ assert.deepEqual(pacer.takeTrade(p),{tradeActor:'other',tradeOfferId:'a'});
+ p.revision++;p.view.offer.responses.other='declined';assert.deepEqual(pacer.takeTrade(p),{expireOfferId:'a'});
+ p.revision++;p.view.offer={id:'b',from:'human',recipients:['bot'],responses:{}};
+ assert.deepEqual(pacer.takeTrade(p),{tradeActor:'bot',tradeOfferId:'b'});
+ p.revision++;p.view.offer.responses.bot='declined';assert.equal(pacer.takeTrade(p),null);
 });
 test('bot offers give human recipients a head start and persist the longer deadline',()=>{
  let time=0,draws=0;const store=new Map(),storage={getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value)};
@@ -78,6 +86,14 @@ test('bot offers give human recipients a head start and persist the longer deadl
  time=14999;assert.equal(resumed.takeTrade(packet),null);assert.equal(resumed.hasTradeWork(packet),true);
  time=15000;assert.deepEqual(resumed.takeTrade(packet),{expireOfferId:'offer'});
  packet.view.offer=null;assert.equal(resumed.hasTradeWork(packet),false);
+});
+test('a remaining human recipient keeps the response window after another human declines',()=>{
+ let time=0;const pacer=createMovePacer({now:()=>time,random:()=>0,storage:null});
+ const p={ok:true,roomId:'multi',revision:1,botTradeCoordinator:true,view:{seats:[{id:'a',kind:'human'},{id:'b',kind:'human'},{id:'bot',kind:'bot'}],offer:{id:'o',from:'a',recipients:['b','bot'],responses:{}},history:[]}};
+ assert.equal(pacer.takeTrade(p),null);time=100;p.revision++;p.view.offer.responses.b='declined';
+ assert.deepEqual(pacer.takeTrade(p),{tradeActor:'bot',tradeOfferId:'o'});
+ p.revision++;p.view.offer={id:'next',from:'bot',recipients:['a','b'],responses:{a:'declined'}};
+ assert.equal(pacer.takeTrade(p),null);assert.equal(pacer.remaining(p),15000);
 });
 test('only a sole mandatory legal theft is automatic',async()=>{
  const {automaticSteal}=await import('../../play/presentation/forced-action.js'),a={type:'STEAL_RESOURCE',victimId:'a'},v={state:{game:{phase:'robber-steal'}},choices:[a]};assert.deepEqual(automaticSteal(v),a);assert.equal(automaticSteal({...v,choices:[]}),null);assert.equal(automaticSteal({...v,choices:[a,{...a,victimId:'b'}]}),null);assert.equal(automaticSteal({...v,state:{game:{phase:'main'}}}),null);assert.equal(automaticSteal(null),null);
