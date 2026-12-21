@@ -123,3 +123,13 @@ the shared read optimization. Invalid invitations cannot update a profile.
 The SDK is now served and cached locally with pinned integrity and license notices,
 removing the CDN dependency from startup. Public-relay availability and performance
 still require a live two-device test.
+
+## Local storage recovery
+
+IndexedDB handles are invalidated after connection closure or a failed operation.
+A later retry opens the database again, including for legacy Solo saves and identity
+vaults. A rejected or blocked open is not cached forever; a late success from an
+already rejected request is closed. Recovery never deletes saves or automatically
+replays writes whose commit outcome may be unknown. Storage denial or exhaustion
+still fails visibly. Browser regressions exercise closed handles and an aborted
+write while preserving the original game, journal outbox and identity.

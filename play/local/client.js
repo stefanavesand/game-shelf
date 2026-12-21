@@ -1,3 +1,4 @@
+import {createDatabaseConnection} from '../core/idb.js';
 import {ISLAND_HARD_MODEL} from '../catan/rules/island-hard.js';
 import {isIslandVoyage} from '../catan/rules/islands.js';
 import {decideRoadPlan} from '../bots/road-plan.js';
@@ -23,10 +24,10 @@ function experimentalSeats(game){
 }
 const module=createCatanModule(CATAN_ARTIFACT.compatibilityId),blank=()=>({schemaVersion:1,local:false,current:null,games:{}});
 export function createLocalStorage({indexedDB=globalThis.indexedDB,owner=()=>null}={}){
- let database;
  const failure=()=>new PlayError('STORAGE_FAILURE','Local storage is unavailable. No new move was saved.');
- async function db(){if(!database)database=new Promise((resolve,reject)=>{const r=indexedDB.open('game-shelf-solo-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('records');r.onerror=r.onblocked=()=>reject(failure());r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();database=null;};resolve(r.result);};});return database;}
- async function record(value){try{const d=await db();return await new Promise((resolve,reject)=>{const tx=d.transaction('records',value?'readwrite':'readonly'),s=tx.objectStore('records'),r=value?s.put(value,'account:'+owner()):s.get('account:'+owner());let result;r.onsuccess=()=>{result=r.result;};tx.oncomplete=()=>resolve(value??result??blank());tx.onabort=tx.onerror=()=>reject(failure());});}catch{throw failure();}}
+ const connection=createDatabaseConnection({indexedDB,name:'game-shelf-solo-v1',storeName:'records',failure});
+ const db=connection.get;
+ async function record(value){try{const d=await db();return await new Promise((resolve,reject)=>{const tx=d.transaction('records',value?'readwrite':'readonly'),s=tx.objectStore('records'),r=value?s.put(value,'account:'+owner()):s.get('account:'+owner());let result;r.onsuccess=()=>{result=r.result;};tx.oncomplete=()=>resolve(value??result??blank());tx.onabort=tx.onerror=()=>reject(failure());});}catch{connection.invalidate();throw failure();}}
  return {load:()=>record(),save:value=>record(clone(value))};
 }
 export function createLocalClient({planner=createPlannerRunner(),storage=createLocalStorage(),locks=globalThis.navigator?.locks,id=()=>crypto.randomUUID(),effects=randomEffects,now=Date.now,seed=()=>{const n=new Uint32Array(1);do{crypto.getRandomValues(n);}while(!n[0]);return n[0];}}={}){
