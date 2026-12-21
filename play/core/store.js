@@ -1,3 +1,4 @@
+import {createDatabaseConnection} from './idb.js';
 import {PlayError} from './errors.js';
 import {validateSaved,validatePacket} from './protocol.js';
 export const LEGACY_STATE='game-shelf-catan-online-v1';
@@ -5,10 +6,9 @@ export {AUTH_KEY} from './identity.js';
 const blank=()=>({schemaVersion:1,roomId:null,pending:null});
 const failure=()=>new PlayError('STORAGE_FAILURE','Your player data could not be saved or read. No new move was sent. Keep this installation and fix storage before continuing.');
 export function createStore({idb,local}={}){
-  let database;
   function readLegacy(){try{const raw=(local??globalThis.localStorage).getItem(LEGACY_STATE);return {raw,state:raw?validateSaved(JSON.parse(raw)):blank()};}catch(e){if(e instanceof PlayError)throw e;throw failure();}}
-  async function db(){if(!database)database=new Promise((resolve,reject)=>{const req=(idb??globalThis.indexedDB).open('game-shelf-online',1);req.onupgradeneeded=()=>{req.result.createObjectStore('records');};req.onsuccess=()=>{const value=req.result;value.onversionchange=()=>{value.close();database=null;};resolve(value);};req.onerror=req.onblocked=()=>{database=null;reject(failure());};});return database;}
-  async function record(key,value){try{const connection=await db();return await new Promise((resolve,reject)=>{const tx=connection.transaction('records',value===undefined?'readonly':'readwrite'),store=tx.objectStore('records');let result;const req=value===undefined?store.get(key):store.put(value,key);req.onsuccess=()=>{result=req.result;};tx.oncomplete=()=>resolve(result);tx.onabort=tx.onerror=()=>reject(failure());});}catch(e){if(e instanceof PlayError)throw e;throw failure();}}
+  const database=createDatabaseConnection({indexedDB:idb??globalThis.indexedDB,name:'game-shelf-online',storeName:'records',failure}),db=database.get;
+  async function record(key,value){try{const connection=await db();return await new Promise((resolve,reject)=>{const tx=connection.transaction('records',value===undefined?'readonly':'readwrite'),store=tx.objectStore('records');let result;const req=value===undefined?store.get(key):store.put(value,key);req.onsuccess=()=>{result=req.result;};tx.oncomplete=()=>resolve(result);tx.onabort=tx.onerror=()=>reject(failure());});}catch(e){database.invalidate();if(e instanceof PlayError)throw e;throw failure();}}
   async function state(){
     const legacy=readLegacy(),saved=await record('current');
     if(!saved){await record('current',{state:legacy.state,legacyMirror:legacy.raw});return legacy.state;}
@@ -38,7 +38,7 @@ export function createStore({idb,local}={}){
         const p=validatePacket(r.packet),bots=p.members.filter(m=>m.kind==='bot');
         return {roomId:p.roomId,status:p.status,players:p.members.map(m=>m.name),mode:bots.length===2?'solo':'friends',botLevel:bots[0]?.level||'standard',lastSeenAt:r.lastSeenAt||0};
       }).sort((a,b)=>b.lastSeenAt-a.lastSeenAt);
-    }catch(e){if(e instanceof PlayError)throw e;throw failure();}
+    }catch(e){database.invalidate();if(e instanceof PlayError)throw e;throw failure();}
   }
   return {state,save,cache,cached,games};
 }
