@@ -56,3 +56,15 @@ test('CLASP module reuses an injected key identity instead of enrolling another 
  const locks=createLocks(),keys=await keyProvider(locks);await keys.enroll('Alice');const solo=createSoloModule({identity:keys,kind:'clasp',locks,store:createMemoryStore(),hostStore:createMemoryStore(),keyFactory:()=>{throw Error('Must reuse the selected identity');},rawFactory:async()=>rawPair()});
  try{const p=await solo.execute('create',{botLevel:'easy'},{botBudget:0});assert.equal(p.you,keys.profile().id);}finally{solo.close();}
 });
+
+test('CLASP reconnect replaces a broken link and resumes the original creation intent',async()=>{
+ const locks=createLocks(),keys=await keyProvider(locks),store=createMemoryStore(),hostStore=createMemoryStore();let opened=0;
+ const solo=createSoloModule({identity,kind:'clasp',locks,store,hostStore,keyFactory:async()=>keys,rawFactory:async()=>{
+  const pair=rawPair();if(++opened===1){const send=pair.client.send;pair.client.send=packet=>{if(packet.kind==='data')throw Error('Connection lost');return send(packet);};}return pair;
+ }});
+ try{
+  await assert.rejects(solo.execute('create',{botLevel:'easy'},{botBudget:0}));
+  const packet=await solo.refresh({botBudget:0});assert.equal(packet.status,'playing');assert.equal(opened,2);
+  assert.equal(Object.keys((await hostStore.load(keys.profile().id,'@host-authority')).authority.channels).length,1);
+ }finally{solo.close();}
+});

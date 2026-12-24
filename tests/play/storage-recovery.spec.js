@@ -39,9 +39,11 @@ test('an aborted write is not replayed and the saved record can be read on retry
  expect(result.error).toBe('STORAGE_FAILURE');expect(result.saved.cursor).toBe(3);
 });
 
-test('Reconnect recovers the same offline game after its database handle closes',async({page,context})=>{
+test('an offline game automatically recovers after its database handle closes',async({page,context})=>{
  await page.goto('/game-shelf/play/#home');await page.getByRole('button',{name:'New game',exact:true}).click();await page.getByLabel('Play mode',{exact:true}).selectOption('solo');await page.getByRole('button',{name:'Start solo game',exact:true}).click();await expect(page.locator('#board')).toBeVisible();
  const room=await page.evaluate(async()=>{const {client}=await import('./session.js');return (await client.inspect()).packet.roomId;});
+ await expect(page.locator('#offline-status')).toHaveText('Ready for offline',{timeout:30000});
+ await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
  await context.setOffline(true);
  await page.evaluate(()=>{
   const transaction=IDBDatabase.prototype.transaction;
@@ -52,7 +54,18 @@ test('Reconnect recovers the same offline game after its database handle closes'
   document.getElementById('refresh').click();
  });
  await expect(page.locator('.recovery')).toContainText('storage is unavailable');
- await page.getByRole('button',{name:'Reconnect',exact:true}).click();await expect(page.locator('.recovery')).toHaveCount(0);
+ await expect(page.locator('.recovery')).toHaveCount(0,{timeout:15000});
  expect(await page.evaluate(async()=>{const {client}=await import('./session.js');return (await client.inspect()).packet.roomId;})).toBe(room);
  await expect(page.locator('#board')).toBeVisible();
+});
+
+test('statistics reopen a terminated connection and retain the result without double counting',async({page})=>{
+ await page.goto('/game-shelf/play/#home');
+ const result=await page.evaluate(async()=>{
+  const {createStatisticsStore}=await import('./core/statistics.js'),store=createStatisticsStore();
+  const p={revision:1,local:true,view:{id:'statistics-recovery-test',you:'alice',revision:1,seats:[],history:[{revision:1,message:'roll dice',dice:[3,4],playerId:'alice'}],state:{game:{phase:'ended',finalScores:{alice:10},winnerId:'alice'}}}};
+  const transaction=IDBDatabase.prototype.transaction,handles=new Set();IDBDatabase.prototype.transaction=function(...args){if(this.name==='game-shelf-statistics-v1')handles.add(this);return transaction.apply(this,args);};
+  try{await store.record('alice',p);for(const h of handles)h.close();const rows=await store.list('alice');await store.record('alice',p);return {first:rows.find(g=>g.gameId===p.view.id),second:(await store.list('alice')).find(g=>g.gameId===p.view.id)};}finally{IDBDatabase.prototype.transaction=transaction;}
+ });
+ expect(result.first.rolls).toBe(1);expect(result.first.result.won).toBe(true);expect(result.second).toEqual(result.first);
 });

@@ -48,7 +48,7 @@ export function createSoloModule({identity,kind='offline',locks=globalThis.navig
      peerTransport=createPeerTransport({link:pair.client,principalId,hostId:principalId,requiresInternet:kind==='clasp',atomicAdmission:true,onTiming:kind==='clasp'?recordRelayTiming:null,timeoutMs:kind==='clasp'?20000:10000});return peerTransport;
     })();try{return await opening;}finally{opening=null;}
    }
-   const transport={capabilities,request:async(body,p)=>{if(identity.profile()?.id!==owner.id)throw new PlayError('AUTH_CHANGED','The original player identity is required.');return (await connect()).request(body,p);}};
+   const transport={capabilities,request:async(body,p)=>{if(identity.profile()?.id!==owner.id)throw new PlayError('AUTH_CHANGED','The original player identity is required.');try{return await (await connect()).request(body,p);}catch(error){if(kind==='clasp'&&(!error.code||['NETWORK_UNAVAILABLE','unavailable','TRANSPORT_CLOSED'].includes(error.code))){close();serving=peerTransport=connection=null;}throw error;}}};
    const client=createOnlineGameClient({...gameOptions,auth,transport,store,locks});cached={owner:owner.id,client,close};
   }
   return cached.client;
