@@ -29,7 +29,12 @@ for(const [width,height] of [[390,664],[844,390],[1024,1366]])test(`result stati
 });
 test('statistics storage failure leaves the saved game and result accessible',async({browser})=>{
  const context=await browser.newContext();try{const page=await context.newPage();await finished(page);
-  await context.addInitScript(()=>{const open=IDBFactory.prototype.open;IDBFactory.prototype.open=function(name,...args){if(name==='game-shelf-statistics-v1')throw new DOMException('Denied','SecurityError');return open.call(this,name,...args);};});
-  await page.reload();await page.getByRole('button',{name:'View results',exact:true}).click();await page.getByRole('button',{name:'Statistics',exact:true}).click();await expect(page.getByText('Statistics storage is unavailable on this device. Your game and result are unchanged.')).toBeVisible();await page.getByRole('button',{name:'Close panel',exact:true}).click();await expect(page.getByRole('button',{name:'View results',exact:true})).toBeEnabled();
+  await context.addInitScript(()=>{const open=IDBFactory.prototype.open;window.restoreStatisticsStorage=()=>{IDBFactory.prototype.open=open;};IDBFactory.prototype.open=function(name,...args){if(name==='game-shelf-statistics-v1')throw new DOMException('Denied','SecurityError');return open.call(this,name,...args);};});
+  await page.reload();await page.getByRole('button',{name:'View results',exact:true}).click();await page.getByRole('button',{name:'Statistics',exact:true}).click();
+  await expect(page.getByText('Statistics storage is temporarily unavailable. Your game and result are unchanged.')).toBeVisible();
+  await page.evaluate(()=>window.restoreStatisticsStorage());
+  await page.getByRole('button',{name:'Try again',exact:true}).click();
+  await expect(page.getByText('2 recorded rolls · 0 sevens',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Close panel',exact:true}).click();await expect(page.getByRole('button',{name:'View results',exact:true})).toBeEnabled();
  }finally{await context.close();}
 });
