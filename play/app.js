@@ -1,3 +1,4 @@
+import {createRecovery} from './core/recovery.js';
 import {SCENARIOS} from './catan/rules/scenarios.js';
 import {createBoardNavigation} from './presentation/board-navigation.js';
 import {isIslandScenario,isIslandVoyage} from './catan/rules/islands.js';
@@ -37,7 +38,7 @@ const art=r=>symbol(r==='lumber'?'wood':r);
 const boardNavigation=createBoardNavigation();
 let packet=null,saved=null,screen='home',busy=false,ready=false,error=null,notice='',mode='',shipSource=null,selection=null,selectionRevision=-1,spatial=[],timer=null,modalRevision=null,modalRoom=null,modalYou=null,modalAction=null,lastRenderKey='',botSince=0,botRevision=-1;
 let knownGames=[],tradeFeedback=[],accountBusy=false,updateReloadPending=false;
-const audio=createGameAudio();
+const audio=createGameAudio(),recoveryRetry=createRecovery();
 const motion=createGameMotion({onCue:(kind,duration)=>audio.cue(kind,duration)}),movePacer=createMovePacer();
 const counts=createCountPresentation({onChange:()=>{render();schedule();}});
 function botOptions(){
@@ -224,11 +225,11 @@ function schedule(){
  clearTimeout(timer);
  if(['home','create','join'].includes(screen)&&!saved?.pending)return;
  if(document.hidden||(internetUnavailable()&&!client.isLocal())||busy)return;
- if(error&&!error.retryable)return;
+ if(error&&!error.retryable&&!recoveryRetry.allowed(error))return;
  if(saved?.pending||saved?.roomId||(saved?.retryAt||0)>Date.now()){
   const watchingBot=packet?.view&&actingPlayers(packet.view).some(id=>packet.view.seats.find(s=>s.id===id)?.kind==='bot');
   const interval=(packet?.botWorkPending||movePacer.hasTradeWork(packet))&&!saved?.pending&&!error?Math.max(50,movePacer.remaining(packet),view()?.offer?0:counts.remaining()):watchingBot&&movePacer.recentlyChanged()?1500:client.capabilities.pollIntervalMs;
-  timer=setTimeout(()=>sync(),Math.min(2147483647,Math.max(interval,(saved?.retryAt||0)-Date.now())));
+  timer=setTimeout(()=>sync(),Math.min(2147483647,Math.max(interval,error?recoveryRetry.remaining():0,(saved?.retryAt||0)-Date.now())));
  }
 }
 function sync(op,args={},options={}){
@@ -274,7 +275,7 @@ async function runSync(op,args={},options={}){
     if(!saved?.pending&&steal){const result=await client.execute('command',{roomId:packet.roomId,expectedRevision:packet.revision,action:steal},{botBudget:0});apply(result);}
     if(latest?.ok&&recoveringEntry){screen='table';history.replaceState(null,'',location.pathname+'#game');}ready=true;error=null;
   }catch(e){error=e instanceof PlayError?e:new PlayError('PROTOCOL_ERROR','The game could not be safely read. Your saved data has been kept.');ready=false;notice='';if(screen==='home'&&error.code==='SESSION_EXPIRED'){notice=error.message;error=null;ready=true;}}
-  finally{try{saved=(await client.inspect()).state;if(screen==='home')knownGames=await client.games();}catch(e){error=e;ready=false;}busy=false;render();schedule();}
+  finally{try{saved=(await client.inspect()).state;if(screen==='home')knownGames=await client.games();}catch(e){error=e;ready=false;}if(error)recoveryRetry.failed(error);else recoveryRetry.succeeded();busy=false;render();schedule();}
 }
 async function sendAction(action){if(blocked()||!view())return;const roomId=packet.roomId,before=new Set(ownPlayer(view()).developmentCards.map(c=>c.id));if(action.type==='TRADE_OFFER'){counterDraftOfferId=null;tradeStartRevision=packet.revision+1;}const keepTrade=action.type==='TRADE_OFFER'||action.type==='TRADE_CANCEL';if(keepTrade){sheet.dataset.trade='live';tradeEditing=false;tradeViewKey=String(packet.revision);}else if(action.type!=='DISCARD_RESOURCES')closeSheet();await sync('command',{roomId,expectedRevision:packet.revision,action});
  if(action.type==='BUY_DEVELOPMENT_CARD'&&!error&&packet?.roomId===roomId){const card=ownPlayer(view()).developmentCards.find(c=>!before.has(c.id));if(card){announce(`You drew ${CARD_NAMES[card.type]}.`);openSheet('Your new development card',`<h3>${CARD_NAMES[card.type]}</h3><p>${card.type==='victoryPoint'?'This private point already counts toward your score.':'Saved in your hand. It becomes playable on a later turn.'}</p><div class="sheet-actions">${button('Done','close','primary')}</div>`);}}
@@ -396,7 +397,7 @@ async function statisticsPanel(tab='game'){
  openSheet('Statistics','<p>Loading recorded statistics…</p>');
  try{await client.inspect();const games=await client.statistics();if(!sheet.open||packet?.roomId!==room||$('sheet-title').textContent!=='Statistics')return;
   $('sheet-body').innerHTML='<section class="statistics-content">'+statisticsMarkup(games.find(g=>g.gameId===gameId),games,tab)+`<div class="sheet-actions">${button('Back to results','results','quiet')}</div></section>`;
- }catch{if(sheet.open&&$('sheet-title').textContent==='Statistics')$('sheet-body').innerHTML='<p>Statistics storage is unavailable on this device. Your game and result are unchanged.</p>';}
+ }catch{if(sheet.open&&$('sheet-title').textContent==='Statistics')$('sheet-body').innerHTML='<p>Statistics storage is temporarily unavailable. Your game and result are unchanged.</p>'+button('Try again','statistics:'+tab,'primary');}
 }
 function resultPanel(){const v=view(),g=v.state.game;if(g.phase!=='ended')return;openSheet('An evening well played',`<div class="result"><span class="result-icon" aria-hidden="true">✧</span><p class="eyebrow">The island has a winner</p><h1>${g.winnerId===v.you?'You win.':esc(name(g.winnerId))+' wins.'}</h1><p class="muted">Thanks for a game together.</p>${v.state.players.players.map(p=>`<button type="button" data-action="player:${esc(p.id)}" class="result-score ${p.id===g.winnerId?'winner':''}"><span>${esc(p.name)}</span><span>${g.finalScores[p.id]} VP →</span></button>`).join('')}<div class="sheet-actions">${button('Detailed scores','scores','primary')}${button('View the board','close','quiet')}${button('Statistics','statistics:game','primary')}</div></div>`);}
 function invitedRoom(){return new URLSearchParams(location.hash.split('?')[1]||'').get('room');}

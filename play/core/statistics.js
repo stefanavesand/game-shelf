@@ -1,3 +1,4 @@
+import {createDatabaseConnection} from './idb.js';
 // Device-local observations only; never part of rules, hashes or relay commands.
 export function collectStatistics(previous,packet,now=Date.now()){
  const v=packet?.view;if(!v||!Number.isSafeInteger(packet.revision))return previous;
@@ -25,10 +26,12 @@ export function careerStatistics(games){
  return {games:results.length,wins,winRate:results.length?Math.round(100*wins/results.length):0,average:results.length?results.reduce((n,g)=>n+g.result.points,0)/results.length:0,best:Math.max(0,...results.map(g=>g.result.points))};
 }
 export function createStatisticsStore({indexedDB=globalThis.indexedDB}={}){
- let database;const seen=new Map();
- const db=()=>database??=new Promise((resolve,reject)=>{const r=indexedDB.open('game-shelf-statistics-v1',1);r.onupgradeneeded=()=>{const s=r.result.createObjectStore('games',{keyPath:['owner','gameId']});s.createIndex('owner','owner');};r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();database=null;};resolve(r.result);};r.onerror=r.onblocked=()=>{database=null;reject(Error('Statistics storage unavailable.'));};});
+ const seen=new Map();
+ const connection=createDatabaseConnection({indexedDB,name:'game-shelf-statistics-v1',failure:()=>Error('Statistics storage unavailable.'),upgrade:database=>{const s=database.createObjectStore('games',{keyPath:['owner','gameId']});s.createIndex('owner','owner');}}),db=connection.get;
+ async function operation(work,retry=false){try{return await work();}catch(error){connection.invalidate();if(retry)return operation(work);throw error;}}
+
  return {
-  async record(owner,packet){if(!owner||!packet?.view)return;const key=JSON.stringify([owner,packet.view.id]);if((seen.get(key)??-1)>=packet.revision)return;const d=await db();await new Promise((resolve,reject)=>{const tx=d.transaction('games','readwrite'),store=tx.objectStore('games'),r=store.get([owner,packet.view.id]);r.onsuccess=()=>{try{const next=collectStatistics(r.result,packet);store.put({...next,owner});}catch{tx.abort();}};tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(Error('Statistics could not be saved.'));});seen.set(key,Math.max(seen.get(key)??-1,packet.revision));},
-  async list(owner){if(!owner)return [];const d=await db();return new Promise((resolve,reject)=>{const tx=d.transaction('games'),r=tx.objectStore('games').index('owner').getAll(owner);let rows;r.onsuccess=()=>{rows=r.result;};tx.oncomplete=()=>resolve(rows);tx.onerror=tx.onabort=()=>reject(Error('Statistics could not be read.'));});}
+  async record(owner,packet){if(!owner||!packet?.view)return;const key=JSON.stringify([owner,packet.view.id]);if((seen.get(key)??-1)>=packet.revision)return;await operation(async()=>{const d=await db();await new Promise((resolve,reject)=>{const tx=d.transaction('games','readwrite'),store=tx.objectStore('games'),r=store.get([owner,packet.view.id]);r.onsuccess=()=>{try{const next=collectStatistics(r.result,packet);store.put({...next,owner});}catch{tx.abort();}};tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(Error('Statistics could not be saved.'));});});seen.set(key,Math.max(seen.get(key)??-1,packet.revision));},
+  async list(owner){if(!owner)return [];return operation(async()=>{const d=await db();return new Promise((resolve,reject)=>{const tx=d.transaction('games'),r=tx.objectStore('games').index('owner').getAll(owner);let rows;r.onsuccess=()=>{rows=r.result;};tx.oncomplete=()=>resolve(rows);tx.onerror=tx.onabort=()=>reject(Error('Statistics could not be read.'));});},true);}
  };
 }

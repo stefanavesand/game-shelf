@@ -133,3 +133,13 @@ already rejected request is closed. Recovery never deletes saves or automaticall
 replays writes whose commit outcome may be unknown. Storage denial or exhaustion
 still fails visibly. Browser regressions exercise closed handles and an aborted
 write while preserving the original game, journal outbox and identity.
+
+Temporary game storage, network and bot failures now trigger foreground
+synchronization retries with exponential pauses (one second up to thirty seconds,
+subject to normal polling and any server cooldown). Returning online or to the
+foreground also resumes synchronization. Authentication, incompatible saves and
+integrity errors remain blocked. Retry synchronizes existing persisted intents;
+it does not recreate a human action. A failed CLASP link is replaced on the next
+attempt while retaining its host journal, identity and original mutation IDs.
+Statistics use the same recoverable database lifecycle and retry a failed read
+once after reopening. Their revision-based recording remains idempotent.

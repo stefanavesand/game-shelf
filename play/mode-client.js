@@ -44,7 +44,7 @@ export function createModeClient({identity,online,local:legacy,solo,clasp,statis
   })),
   abandon:roomId=>updateLock(()=>run(async()=>{for(const module of Object.values(modules))if((await module.games()).some(g=>g.roomId===roomId))return module.abandon(roomId);throw new PlayError('ROOM_SWITCH','Choose a saved game.');})),
   canUpdate:artifact=>!owner()?Promise.resolve(true):run(async()=>{for(const module of Object.values(modules))if(!await module.canUpdate(artifact))return false;return true;}),
-  statistics:()=>{if(statisticsError)throw statisticsError;return statistics.list(owner());}
+  statistics:async()=>{if(statisticsError){await client.inspect();if(statisticsError)throw statisticsError;}return statistics.list(owner());}
  };
  return client;
 }
